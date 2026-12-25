@@ -9,6 +9,7 @@ interface UiState {
   isLeftSidebarOpen: boolean;
   isRightSidebarOpen: boolean;
   selectedBookForSidebar: any | null;
+  isNicknameDialogOpen: boolean;
   
   toggleCategory: (categoryId: string) => void;
   clearCategories: () => void;
@@ -21,6 +22,7 @@ interface UiState {
   setLeftSidebarOpen: (open: boolean) => void;
   setRightSidebarOpen: (open: boolean) => void;
   setSelectedBookForSidebar: (book: any | null) => void;
+  setNicknameDialogOpen: (open: boolean) => void;
 }
 
 export const useUiStore = create<UiState>((set) => ({
@@ -32,6 +34,7 @@ export const useUiStore = create<UiState>((set) => ({
   isLeftSidebarOpen: true,
   isRightSidebarOpen: false,
   selectedBookForSidebar: null,
+  isNicknameDialogOpen: false,
 
   toggleCategory: (categoryId) => set((state) => {
     const isSelected = state.selectedCategories.includes(categoryId);
@@ -49,6 +52,7 @@ export const useUiStore = create<UiState>((set) => ({
   // 사이드바 액션 구현
   toggleLeftSidebar: () => set((state) => ({ isLeftSidebarOpen: !state.isLeftSidebarOpen })),
   toggleRightSidebar: () => set((state) => ({ isRightSidebarOpen: !state.isRightSidebarOpen })),
+  setNicknameDialogOpen: (isNicknameDialogOpen) => set({ isNicknameDialogOpen }),
   setLeftSidebarOpen: (isLeftSidebarOpen) => set({ isLeftSidebarOpen }),
   setRightSidebarOpen: (isRightSidebarOpen) => set({ isRightSidebarOpen }),
   setSelectedBookForSidebar: (book) => set({ 

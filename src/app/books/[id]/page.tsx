@@ -10,22 +10,16 @@ import { useCategories } from '@/hooks/useCategories';
 import { AppShell } from '@/components/layout/AppShell';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
-import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 import {
   ArrowLeft, ExternalLink, Trash2, Save, Sparkles, BookOpen,
-  Check, Loader2, ShieldAlert
+  Check, Loader2
 } from 'lucide-react';
-import { useAdminStatus } from '@/hooks/useAdmin';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { useMe } from '@/hooks/useMe';
+import { FavoriteButton } from '@/components/book/FavoriteButton';
+import { LoginButton } from '@/components/user/LoginButton';
+import { UserLink } from '@/components/user/UserLink';
 
 const GROUP_LABELS: Record<string, string> = {
   market: '시장 유형',
@@ -88,14 +82,10 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
   const resolvedParams = use(params);
   const router = useRouter();
 
-  const { data: adminData } = useAdminStatus();
-  const isAdmin = !!adminData?.isAdmin;
-
-  const [deletePassword, setDeletePassword] = useState('');
-  const [isErrorModalOpen, setIsErrorModalOpen] = useState(false);
-  const [deleteErrorMessage, setDeleteErrorMessage] = useState('');
+  const { user, canManage } = useMe();
 
   const { data: book, isLoading } = useBookDetail(resolvedParams.id);
+  const canEdit = canManage(book?.registeredById);
   const { data: allCategories } = useCategories();
   
   const [isMounted, setIsMounted] = useState(false);
@@ -116,12 +106,10 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
   const [loadedBookId, setLoadedBookId] = useState<string | null>(null);
 
   // 다중 큐레이션 메모 상태
-  const [newCurator, setNewCurator] = useState('');
   const [newNote, setNewNote] = useState('');
   const [isAdding, setIsAdding] = useState(false);
 
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
-  const [editCurator, setEditCurator] = useState('');
   const [editNote, setEditNote] = useState('');
   const [isEditing, setIsEditing] = useState(false);
 
@@ -138,9 +126,7 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
 
   // 도서 데이터 로드 시 기존 값으로 최초 1회만 초기화
   useEffect(() => {
-    console.log("DEBUG: useEffect triggered. book:", !!book, "loadedBookId:", loadedBookId, "book.id:", book?.id);
     if (book && loadedBookId !== book.id) {
-      console.log("DEBUG: Initializing states. book.toc:", book.toc);
       setLoadedBookId(book.id);
       setSelectedCategoryIds(book.categories?.map((bc: any) => bc.categoryId) || []);
       setToc(book.toc || '');
@@ -154,7 +140,7 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
     updateBookMutation.mutate(
       {
         id: resolvedParams.id,
-        data: { scrapeToc: true } as any
+        data: { scrapeToc: true }
       },
       {
         onSuccess: (updatedBook) => {
@@ -180,6 +166,7 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
 
   // 분류 토글
   const handleToggleCategory = (catId: string) => {
+    if (!canEdit) return;
     const nextIds = selectedCategoryIds.includes(catId)
       ? selectedCategoryIds.filter(id => id !== catId)
       : [...selectedCategoryIds, catId];
@@ -202,8 +189,8 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
           toast.success('분류 정보가 저장되었습니다.');
           setIsSaving(false);
         },
-        onError: () => {
-          toast.error('저장에 실패했습니다.');
+        onError: (err) => {
+          toast.error(err.message);
           setIsSaving(false);
         },
       }
@@ -212,15 +199,14 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
 
   // 큐레이션 메모 추가
   const handleAddNote = () => {
-    if (!newCurator.trim() || !newNote.trim()) {
-      toast.error('이름과 메모 내용을 입력해주세요.');
+    if (!newNote.trim()) {
+      toast.error('메모 내용을 입력해주세요.');
       return;
     }
     setIsAdding(true);
     addCurationNoteMutation.mutate(
       {
         bookId: resolvedParams.id,
-        curator: newCurator,
         note: newNote,
       },
       {
@@ -229,8 +215,8 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
           setNewNote('');
           setIsAdding(false);
         },
-        onError: () => {
-          toast.error('큐레이션 메모 추가에 실패했습니다.');
+        onError: (err) => {
+          toast.error(err.message);
           setIsAdding(false);
         }
       }
@@ -239,8 +225,8 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
 
   // 큐레이션 메모 수정
   const handleUpdateNote = (noteId: string) => {
-    if (!editCurator.trim() || !editNote.trim()) {
-      toast.error('이름과 메모 내용을 입력해주세요.');
+    if (!editNote.trim()) {
+      toast.error('메모 내용을 입력해주세요.');
       return;
     }
     setIsEditing(true);
@@ -248,19 +234,17 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
       {
         noteId,
         bookId: resolvedParams.id,
-        curator: editCurator,
         note: editNote,
       },
       {
         onSuccess: () => {
           toast.success('큐레이션 메모가 수정되었습니다.');
           setEditingNoteId(null);
-          setEditCurator('');
           setEditNote('');
           setIsEditing(false);
         },
-        onError: () => {
-          toast.error('큐레이션 메모 수정에 실패했습니다.');
+        onError: (err) => {
+          toast.error(err.message);
           setIsEditing(false);
         }
       }
@@ -279,8 +263,8 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
         onSuccess: () => {
           toast.success('큐레이션 메모가 삭제되었습니다.');
         },
-        onError: () => {
-          toast.error('큐레이션 메모 삭제에 실패했습니다.');
+        onError: (err) => {
+          toast.error(err.message);
         }
       }
     );
@@ -288,26 +272,13 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
 
   // 도서 삭제
   const handleDelete = () => {
-    deleteBookMutation.mutate({
-      id: resolvedParams.id,
-      password: isAdmin ? undefined : deletePassword
-    }, {
+    deleteBookMutation.mutate(resolvedParams.id, {
       onSuccess: () => {
         toast.success('서재에서 삭제되었습니다.');
         router.push('/');
       },
-      onError: (err: any) => {
-        if (
-          err.message?.includes('비밀번호') || 
-          err.message?.includes('password') || 
-          err.message?.includes('Unauthorized') || 
-          err.message?.includes('Forbidden')
-        ) {
-          setDeleteErrorMessage('입력하신 삭제 비밀번호가 일치하지 않습니다.');
-          setIsErrorModalOpen(true);
-        } else {
-          toast.error(err.message || '삭제에 실패했습니다.');
-        }
+      onError: (err) => {
+        toast.error(err.message);
       },
     });
   };
@@ -340,7 +311,8 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
                           <button
                             key={cat.id}
                             onClick={() => handleToggleCategory(cat.id)}
-                            className={`text-[11px] px-2.5 py-1 rounded-full border transition-all flex items-center gap-1 font-medium ${
+                            disabled={!canEdit}
+                            className={`disabled:cursor-default text-[11px] px-2.5 py-1 rounded-full border transition-all flex items-center gap-1 font-medium ${
                               isAssigned
                                 ? 'text-white border-transparent shadow-sm'
                                 : 'bg-white text-slate-600 border-slate-200 hover:border-slate-350 hover:bg-slate-50'
@@ -362,14 +334,18 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
           {/* 큐레이션 동작 버튼 */}
           <div className="space-y-4 border-t pt-5">
             <div className="flex flex-col gap-2 pt-2">
-              <Button
+              {!user && <LoginButton className="w-full h-11 text-sm font-semibold" />}
+              {user && !canEdit && (
+                <p className="text-xs text-slate-400 text-center py-1">등록한 사람과 관리자만 수정할 수 있습니다.</p>
+              )}
+              {canEdit && <Button
                 onClick={handleSaveNote}
                 disabled={isSaving || updateBookMutation.isPending}
                 className="w-full h-11 text-sm font-semibold bg-slate-800 hover:bg-slate-700"
               >
                 {isSaving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
                 변경사항 저장
-              </Button>
+              </Button>}
 
               <Button
                 variant="outline"
@@ -379,7 +355,7 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
                 이전 화면
               </Button>
 
-              {isAdmin ? (
+              {canEdit && (
                 <Button
                   variant="outline"
                   onClick={() => {
@@ -390,31 +366,8 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
                   disabled={deleteBookMutation.isPending}
                   className="w-full h-11 text-sm text-red-500 border-red-200 hover:bg-red-50 hover:text-red-600 font-medium"
                 >
-                  <Trash2 className="w-4 h-4 mr-2" /> 서재에서 삭제 (관리자)
+                  <Trash2 className="w-4 h-4 mr-2" /> 서재에서 삭제
                 </Button>
-              ) : (
-                <div className="flex gap-2 items-center w-full mt-1">
-                  <Input
-                    type="password"
-                    placeholder="삭제 비밀번호"
-                    value={deletePassword}
-                    onChange={(e) => setDeletePassword(e.target.value)}
-                    className="h-11 text-xs bg-slate-50 border-slate-200 flex-1"
-                  />
-                  <Button 
-                    variant="outline" 
-                    onClick={handleDelete}
-                    disabled={deleteBookMutation.isPending || !deletePassword}
-                    className="h-11 text-xs text-red-500 border-red-200 hover:bg-red-50 hover:text-red-600 font-medium shrink-0"
-                  >
-                    {deleteBookMutation.isPending ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <Trash2 className="w-4 h-4 mr-1" />
-                    )}
-                    삭제
-                  </Button>
-                </div>
               )}
             </div>
           </div>
@@ -512,7 +465,10 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
               {/* 도서 정보 */}
               <div className="flex-1 min-w-0 space-y-6">
                 <div>
-                  <h1 className="text-2xl font-bold tracking-tight leading-snug mb-1">{book.title}</h1>
+                  <div className="flex items-start justify-between gap-3">
+                    <h1 className="text-2xl font-bold tracking-tight leading-snug mb-1">{book.title}</h1>
+                    <FavoriteButton bookId={book.id} className="shrink-0" />
+                  </div>
                   <p className="text-base text-slate-500">{authors?.join(', ')}</p>
                 </div>
 
@@ -529,6 +485,12 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
                     <span className="text-xs text-slate-400">ISBN</span>
                     <span className="font-medium font-mono text-xs">{book.isbn}</span>
                   </div>
+                  {book.registeredBy && (
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-xs text-slate-400">등록자</span>
+                      <UserLink user={book.registeredBy} />
+                    </div>
+                  )}
                 </div>
 
                 {/* 1. 책 소개 */}
@@ -598,18 +560,11 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
                                   className="w-full h-20 text-xs resize-none leading-relaxed border-slate-200 bg-white/50 focus:bg-white focus:border-slate-350"
                                 />
                                 <div className="flex gap-2 items-center justify-end">
-                                  <Input
-                                    placeholder="이름"
-                                    value={editCurator}
-                                    onChange={(e) => setEditCurator(e.target.value)}
-                                    className="w-32 h-8 text-xs border-slate-200 bg-white/50 focus:bg-white focus:border-slate-350"
-                                  />
                                   <Button
                                     variant="outline"
                                     size="sm"
                                     onClick={() => {
                                       setEditingNoteId(null);
-                                      setEditCurator('');
                                       setEditNote('');
                                     }}
                                     className="h-8 px-3 text-[11px] font-medium border-slate-200 text-slate-500 hover:text-slate-700"
@@ -632,18 +587,19 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
                               <div className="group">
                                 <div className="flex items-center justify-between mb-1">
                                   <div className="flex items-center gap-1.5 text-xs">
-                                    <span className="font-semibold text-slate-800">{cNote.curator || '이름 없음'}</span>
+                                    {cNote.author
+                                      ? <UserLink user={cNote.author} className="font-semibold text-slate-800" />
+                                      : <span className="font-semibold text-slate-800">{cNote.curator || '이름 없음'}</span>}
                                     <span className="text-[10px] text-slate-400">
                                       | {isMounted ? formatDate(cNote.createdAt) : ''}
                                     </span>
                                   </div>
-                                  <div className="flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                                  {canManage(cNote.authorId) && <div className="flex items-center gap-1.5 md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-200">
                                     <Button
                                       variant="ghost"
                                       size="sm"
                                       onClick={() => {
                                         setEditingNoteId(cNote.id);
-                                        setEditCurator(cNote.curator || '');
                                         setEditNote(cNote.note || '');
                                       }}
                                       className="text-[10px] text-slate-400 hover:text-primary hover:bg-slate-100 h-5 px-1.5 rounded"
@@ -658,7 +614,7 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
                                     >
                                       삭제
                                     </Button>
-                                  </div>
+                                  </div>}
                                 </div>
                                 <div 
                                   className={`text-xs leading-relaxed text-slate-600 whitespace-pre-line ${
@@ -701,7 +657,10 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
                   )}
 
                   {/* 신규 댓글 작성 폼 */}
-                  {editingNoteId === null && (
+                  {!user && (
+                    <p className="text-xs text-slate-400">로그인하면 큐레이션 메모를 남길 수 있습니다.</p>
+                  )}
+                  {user && editingNoteId === null && (
                     <div className="border-l-2 border-slate-200 pl-4 py-1.5 space-y-2 mt-4">
                       <Textarea
                         placeholder="도서 추천 이유나 핵심 메모를 입력하세요."
@@ -710,12 +669,6 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
                         className="w-full h-20 text-xs resize-none leading-relaxed border-slate-200 bg-white/50 focus:bg-white focus:border-slate-350"
                       />
                       <div className="flex gap-2 items-center justify-end">
-                        <Input
-                          placeholder="이름"
-                          value={newCurator}
-                          onChange={(e) => setNewCurator(e.target.value)}
-                          className="w-32 h-8 text-xs border-slate-200 bg-white/50 focus:bg-white focus:border-slate-350"
-                        />
                         <Button
                           size="sm"
                           onClick={handleAddNote}
@@ -734,7 +687,7 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
                 <div className="space-y-2 border-t pt-5 mt-5">
                   <h3 className="font-semibold text-sm text-slate-500 flex items-center justify-between">
                     <span>목차</span>
-                    {(book && (!book.toc || book.toc === '목차 정보가 없습니다.')) && (
+                    {(user && (!book.toc || book.toc === '목차 정보가 없습니다.')) && (
                       <Button
                         variant="outline"
                         size="sm"
@@ -784,7 +737,7 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
                     </div>
                   ) : (
                     <div className="border rounded-xl bg-slate-50/50 p-5 text-center text-sm text-slate-400">
-                      목차 정보가 없습니다. 상단의 '알라딘 목차 수집' 버튼을 눌러보세요.
+                      목차 정보가 없습니다.{user && ' 상단의 [알라딘 목차 수집] 버튼을 눌러보세요.'}
                     </div>
                   )}
                 </div>
@@ -801,134 +754,6 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
       <aside className="w-80 shrink-0 bg-white border-l flex flex-col min-h-0 shadow-sm hidden lg:flex">
         {renderCurationPanel(false)}
       </aside>
-      <div className="hidden">
-        {/* 헤더 */}
-        <div className="p-4 border-b bg-slate-50/50 flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-amber-500" />
-          <span className="font-semibold text-sm text-slate-700">큐레이션 편집</span>
-        </div>
-
-        {/* 편집 내용 */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-6">
-          {/* 분류 지정 */}
-          <div className="space-y-3">
-            <span className="font-semibold text-xs text-slate-500 block">분류 지정</span>
-            <div className="space-y-4">
-              {Object.entries(GROUP_LABELS).map(([groupKey, groupLabel]) => {
-                const list = groupedCategories[groupKey as keyof typeof groupedCategories];
-                if (!list || list.length === 0) return null;
-                return (
-                  <div key={groupKey} className="space-y-1.5">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">{groupLabel}</span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {list.map((cat: any) => {
-                        const isAssigned = selectedCategoryIds.includes(cat.id);
-                        return (
-                          <button
-                            key={cat.id}
-                            onClick={() => handleToggleCategory(cat.id)}
-                            className={`text-[11px] px-2.5 py-1 rounded-full border transition-all flex items-center gap-1 font-medium ${
-                              isAssigned
-                                ? 'text-white border-transparent shadow-sm'
-                                : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 hover:bg-slate-50'
-                            }`}
-                            style={isAssigned ? { backgroundColor: cat.color, borderColor: cat.color } : {}}
-                          >
-                            {isAssigned && <Check className="w-3 h-3" />}
-                            {cat.name}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* 큐레이션 동작 버튼 */}
-          <div className="space-y-4 border-t pt-5">
-            <div className="flex flex-col gap-2 pt-2">
-              <Button
-                onClick={handleSaveNote}
-                disabled={isSaving || updateBookMutation.isPending}
-                className="w-full h-11 text-sm font-semibold bg-slate-800 hover:bg-slate-700"
-              >
-                {isSaving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
-                변경사항 저장
-              </Button>
-
-              <Button
-                variant="outline"
-                onClick={() => router.back()}
-                className="w-full h-11 text-sm font-medium hover:bg-slate-50"
-              >
-                이전 화면
-              </Button>
-
-              {isAdmin ? (
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    if (confirm('서재에서 삭제하는 경우 서재에서 정보가 사라집니다. 정말로 삭제하시겠습니까?')) {
-                      handleDelete();
-                    }
-                  }}
-                  disabled={deleteBookMutation.isPending}
-                  className="w-full h-11 text-sm text-red-500 border-red-200 hover:bg-red-50 hover:text-red-600 font-medium"
-                >
-                  <Trash2 className="w-4 h-4 mr-2" /> 서재에서 삭제 (관리자)
-                </Button>
-              ) : (
-                <div className="flex gap-2 items-center w-full mt-1">
-                  <Input
-                    type="password"
-                    placeholder="삭제 비밀번호"
-                    value={deletePassword}
-                    onChange={(e) => setDeletePassword(e.target.value)}
-                    className="h-11 text-xs bg-slate-50 border-slate-200 flex-1"
-                  />
-                  <Button 
-                    variant="outline" 
-                    onClick={handleDelete}
-                    disabled={deleteBookMutation.isPending || !deletePassword}
-                    className="h-11 text-xs text-red-500 border-red-200 hover:bg-red-50 hover:text-red-600 font-medium shrink-0"
-                  >
-                    {deleteBookMutation.isPending ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <Trash2 className="w-4 h-4 mr-1" />
-                    )}
-                    삭제
-                  </Button>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <Dialog open={isErrorModalOpen} onOpenChange={setIsErrorModalOpen}>
-        <DialogContent className="max-w-xs p-5">
-          <DialogHeader>
-            <DialogTitle className="text-sm font-bold flex items-center gap-1.5 text-red-600">
-              <ShieldAlert className="h-4 w-4 text-red-500" />
-              삭제 권한 오류
-            </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
-              {deleteErrorMessage}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              onClick={() => setIsErrorModalOpen(false)}
-              className="h-8 text-xs w-full bg-slate-900 hover:bg-slate-800 text-white"
-            >
-              확인
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </AppShell>
   );
 }

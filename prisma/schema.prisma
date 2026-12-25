@@ -24,24 +24,59 @@ model Book {
   // 큐레이션 데이터
   toc           String?  // 도서 목차
   isPublished   Boolean  @default(true)
-  password      String   @default("11")
+
+  // 등록자 (탈퇴 등으로 사용자가 삭제되면 null)
+  registeredById String?
+  registeredBy   User?   @relation("RegisteredBooks", fields: [registeredById], references: [id], onDelete: SetNull)
 
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
   categories    BookCategory[]
   curationNotes CurationNote[]
+  favorites     Favorite[]
+
+  @@index([registeredById])
+}
+
+model User {
+  id        String   @id @default(cuid())
+  googleId  String?  @unique // 구글 계정 고유 ID(sub). 첫 로그인 시 채워진다
+  email     String   @unique // 소문자로 저장. API 응답에 포함하지 않는다
+  nickname  String?  @unique // 첫 로그인 후 본인이 설정
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  books     Book[]         @relation("RegisteredBooks")
+  notes     CurationNote[]
+  favorites Favorite[]
+}
+
+model Favorite {
+  userId    String
+  bookId    String
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  book      Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@id([userId, bookId])
+  @@index([bookId])
 }
 
 model CurationNote {
   id        String   @id @default(cuid())
   bookId    String
-  curator   String   // 추천자 이름
+  curator   String   // 작성 당시 이름 (로그인 도입 전 메모는 이 값만 있음)
+  authorId  String?
   note      String   // 메모 내용
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   book      Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  author    User?    @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([authorId])
 }
 
 model Category {

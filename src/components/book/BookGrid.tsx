@@ -4,9 +4,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 interface BookGridProps {
   books: any[];
   isLoading: boolean;
+  emptyMessage?: string;
 }
 
-export function BookGrid({ books, isLoading }: BookGridProps) {
+export function BookGrid({ books, isLoading, emptyMessage }: BookGridProps) {
   if (isLoading) {
     return (
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4 md:gap-6">
@@ -28,8 +29,8 @@ export function BookGrid({ books, isLoading }: BookGridProps) {
   if (books.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center py-20 text-center text-muted-foreground">
-        <p className="text-lg font-semibold">조건에 맞는 도서가 없습니다.</p>
-        <p className="text-sm mt-1">다른 카테고리나 검색어를 시도해 보세요.</p>
+        <p className="text-lg font-semibold">{emptyMessage || '조건에 맞는 도서가 없습니다.'}</p>
+        {!emptyMessage && <p className="text-sm mt-1">다른 카테고리나 검색어를 시도해 보세요.</p>}
       </div>
     );
   }

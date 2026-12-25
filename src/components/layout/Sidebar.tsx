@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { useCategories } from '@/hooks/useCategories';
+import { useMe } from '@/hooks/useMe';
 import { useUiStore } from '@/store/uiStore';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -26,6 +27,7 @@ const GROUP_LABELS: Record<string, string> = {
 export function Sidebar({ className }: { className?: string }) {
   const router = useRouter();
   const pathname = usePathname();
+  const { isAdmin } = useMe();
   const { data: categories, isLoading } = useCategories();
   const { selectedCategories, toggleCategory, clearCategories, isLeftSidebarOpen, toggleLeftSidebar } = useUiStore();
 
@@ -249,7 +251,7 @@ export function Sidebar({ className }: { className?: string }) {
           </div>
 
           {/* ── 분류 관리 버튼 ── */}
-          <div className="border-t border-slate-100 pt-2 mt-2">
+          {isAdmin && <div className="border-t border-slate-100 pt-2 mt-2">
             <Button
               variant="ghost"
               size="sm"
@@ -259,7 +261,7 @@ export function Sidebar({ className }: { className?: string }) {
               <Settings className="w-3.5 h-3.5" />
               분류 관리
             </Button>
-          </div>
+          </div>}
         </div>
       ) : (
         /* 접힌 상태의 축소 콘텐츠 */

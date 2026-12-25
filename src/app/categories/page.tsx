@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { Header } from '@/components/layout/Header';
 import { useCategories } from '@/hooks/useCategories';
+import { LoginButton } from '@/components/user/LoginButton';
+import { useMe } from '@/hooks/useMe';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -41,6 +43,7 @@ function SortableCategoryItem({ id, category, onDelete }: { id: string, category
 export default function CategoriesPage() {
   const { data: categories, isLoading } = useCategories();
   const queryClient = useQueryClient();
+  const { user, isAdmin, isLoading: isMeLoading } = useMe();
   
   const [newName, setNewName] = useState('');
   const [newGroup, setNewGroup] = useState('market');
@@ -119,7 +122,19 @@ export default function CategoriesPage() {
     }
   };
 
-  if (isLoading) return <><Header /><div className="p-10 text-center">Loading...</div></>;
+  if (isLoading || isMeLoading) return <><Header /><div className="p-10 text-center">Loading...</div></>;
+
+  if (!isAdmin) {
+    return (
+      <>
+        <Header />
+        <div className="p-10 text-center space-y-4">
+          <p className="text-slate-500">분류 관리는 관리자만 사용할 수 있습니다.</p>
+          {!user && <LoginButton />}
+        </div>
+      </>
+    );
+  }
 
   const grouped = {
     market: categories?.filter((c: any) => c.group === 'market') || [],

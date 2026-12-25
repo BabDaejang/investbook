@@ -17,17 +17,12 @@ import Image from 'next/image';
 import { getHighResThumbnail } from '@/lib/bookImage';
 import { 
   Search, Plus, Trash2, ExternalLink, BookOpen, 
-  Settings, Sparkles, Folder, Library, Check, Loader2, X, ShieldAlert 
+  Settings, Sparkles, Folder, Library, Check, Loader2, X 
 } from 'lucide-react';
-import { useAdminStatus } from '@/hooks/useAdmin';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { useMe } from '@/hooks/useMe';
+import { FavoriteButton } from '@/components/book/FavoriteButton';
+import { LoginButton } from '@/components/user/LoginButton';
+import { UserLink } from '@/components/user/UserLink';
 
 const GROUP_LABELS = { 
   market: '시장 유형', 
@@ -40,8 +35,7 @@ function SearchContent() {
   const searchParams = useSearchParams();
   const qParam = searchParams.get('q') || '';
 
-  const { data: adminData } = useAdminStatus();
-  const isAdmin = !!adminData?.isAdmin;
+  const { user, canManage } = useMe();
 
   const [query, setQuery] = useState('');
   const [activeQuery, setActiveQuery] = useState('');
@@ -56,12 +50,7 @@ function SearchContent() {
   // Right panel curation states
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
   const [toc, setToc] = useState('');
-  const [newBookPassword, setNewBookPassword] = useState('0000');
-  const [deletePassword, setDeletePassword] = useState('');
-
-  // Error modal states
-  const [isErrorModalOpen, setIsErrorModalOpen] = useState(false);
-  const [deleteErrorMessage, setDeleteErrorMessage] = useState('');
+  const [note, setNote] = useState('');
 
   const { selectedCategories, clearCategories } = useUiStore();
 
@@ -84,28 +73,30 @@ function SearchContent() {
   const savedIsbnList = allSavedBooks?.map((b: any) => b.isbn) || [];
   const savedBook = allSavedBooks?.find((b: any) => b.isbn === selectedBook?.isbn13);
   const isSaved = !!savedBook;
+  // 미등록 도서는 로그인하면 등록할 수 있고, 등록된 도서는 등록자와 관리자만 수정할 수 있다
+  const canEdit = isSaved ? canManage(savedBook.registeredById) : !!user;
 
   // 선택한 도서 및 저장 목록 변경 시 우측 패널의 분류, 목차 상태 동기화
   useEffect(() => {
     if (!selectedBook) {
       setSelectedCategoryIds([]);
       setToc('');
-      setNewBookPassword('0000');
-      setDeletePassword('');
       return;
     }
     const currentSaved = allSavedBooks?.find((b: any) => b.isbn === selectedBook.isbn13);
     if (currentSaved) {
       setSelectedCategoryIds(currentSaved.categories.map((bc: any) => bc.categoryId));
       setToc(currentSaved.toc || '');
-      setNewBookPassword(currentSaved.password || '11');
     } else {
       setSelectedCategoryIds([]);
       setToc('');
-      setNewBookPassword('0000');
     }
-    setDeletePassword('');
   }, [selectedBook, allSavedBooks]);
+
+  // 다른 도서를 선택하면 작성 중이던 메모를 비운다
+  useEffect(() => {
+    setNote('');
+  }, [selectedBook?.isbn13, selectedBook?.title]);
 
   // 알라딘 목차 수동 스크래핑 실행
   const handleScrapeToc = () => {
@@ -114,7 +105,7 @@ function SearchContent() {
     updateBookMutation.mutate(
       {
         id: savedBook.id,
-        data: { scrapeToc: true } as any
+        data: { scrapeToc: true }
       },
       {
         onSuccess: (updatedBook) => {
@@ -152,7 +143,7 @@ function SearchContent() {
 
   // 분류 지정 상태 변경 (로컬 상태만 변경하며, 즉시 DB에 저장하지 않음)
   const handleToggleCategory = (catId: string) => {
-    if (!selectedBook) return;
+    if (!selectedBook || !canEdit) return;
 
     const nextIds = selectedCategoryIds.includes(catId)
       ? selectedCategoryIds.filter(id => id !== catId)
@@ -177,8 +168,8 @@ function SearchContent() {
         onSuccess: () => {
           toast.success('큐레이션 정보가 수정되었습니다.');
         },
-        onError: () => {
-          toast.error('큐레이션 수정에 실패했습니다.');
+        onError: (err) => {
+          toast.error(err.message);
         }
       });
     } else {
@@ -187,18 +178,19 @@ function SearchContent() {
         ...selectedBook,
         categoryIds: selectedCategoryIds,
         toc,
-        password: newBookPassword || '0000'
+        note: note.trim()
       }, {
         onSuccess: (newBook) => {
           toast.success('서재에 도서가 등록되었습니다.');
+          setNote('');
           // Update selected book reference to the saved version
           setSelectedBook({
             ...selectedBook,
             id: newBook.id
           });
         },
-        onError: () => {
-          toast.error('도서 등록에 실패했습니다.');
+        onError: (err) => {
+          toast.error(err.message);
         }
       });
     }
@@ -208,27 +200,13 @@ function SearchContent() {
   const handleCurationDelete = () => {
     if (!isSaved || !savedBook) return;
 
-    deleteBookMutation.mutate({
-      id: savedBook.id,
-      password: isAdmin ? undefined : deletePassword
-    }, {
+    deleteBookMutation.mutate(savedBook.id, {
       onSuccess: () => {
         toast.success('서재에서 삭제되었습니다.');
         setSelectedBook(null);
-        setDeletePassword('');
       },
-      onError: (err: any) => {
-        if (
-          err.message?.includes('비밀번호') || 
-          err.message?.includes('password') || 
-          err.message?.includes('Unauthorized') || 
-          err.message?.includes('Forbidden')
-        ) {
-          setDeleteErrorMessage('입력하신 삭제 비밀번호가 일치하지 않습니다.');
-          setIsErrorModalOpen(true);
-        } else {
-          toast.error(err.message || '도서 삭제에 실패했습니다.');
-        }
+      onError: (err) => {
+        toast.error(err.message);
       }
     });
   };
@@ -267,14 +245,14 @@ function SearchContent() {
                     onClick={handleClearSearch}
                     className="h-7 text-xs text-muted-foreground hover:bg-slate-100"
                   >
-                    <X className="w-3 h-3 mr-1" /> 검색 결과 닫기 (내 서재 보기)
+                    <X className="w-3 h-3 mr-1" /> 검색 결과 닫기 (연구회 서재 보기)
                   </Button>
                 </div>
               ) : (
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-sm font-semibold text-slate-700 flex items-center gap-1.5">
                     <Library className="w-4 h-4 text-slate-500" />
-                    {selectedCategories.length > 0 ? '필터링된 내 서재 도서' : '내 서재 전체 도서'}
+                    {selectedCategories.length > 0 ? '필터링된 연구회 서재 도서' : '연구회 서재 전체 도서'}
                     <span className="text-xs text-slate-400 font-normal">({filteredSavedBooks?.length || 0}권)</span>
                   </span>
                   {selectedCategories.length > 0 && (
@@ -338,12 +316,12 @@ function SearchContent() {
                     <BookOpen className="w-12 h-12 text-slate-200" />
                     <div className="space-y-1">
                       <p className="font-semibold text-slate-500">
-                        {selectedCategories.length > 0 ? '해당 분류에 속한 도서가 없습니다.' : '내 서재가 비어 있습니다.'}
+                        {selectedCategories.length > 0 ? '해당 분류에 속한 도서가 없습니다.' : '연구회 서재가 비어 있습니다.'}
                       </p>
                       <p className="text-xs text-slate-400">
                         {selectedCategories.length > 0 
                           ? '다른 필터를 선택해 보거나 분류 지정을 변경해 보세요.' 
-                          : '상단 검색창에서 도서를 검색해 내 서재에 추가해 보세요.'}
+                          : '상단 검색창에서 도서를 검색해 연구회 서재에 추가해 보세요.'}
                       </p>
                     </div>
                   </div>
@@ -451,6 +429,16 @@ function SearchContent() {
                       <p className="text-xs text-slate-400 truncate">
                         {selectedBook.publisher} · {selectedBook.publishedDate}
                       </p>
+                      {savedBook && (
+                        <div className="flex items-center gap-2 mt-1">
+                          {savedBook.registeredBy && (
+                            <span className="text-xs text-slate-400 truncate">
+                              등록 <UserLink user={savedBook.registeredBy} />
+                            </span>
+                          )}
+                          <FavoriteButton bookId={savedBook.id} className="h-7 w-7 shrink-0" />
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -490,28 +478,12 @@ function SearchContent() {
                     </Button>
                   </div>
 
-                  {/* 도서 추가 시 비밀번호 간단하게 설정 */}
-                  <div className="space-y-2 border-t pt-5">
-                    <span className="font-semibold text-xs text-slate-500 block">도서 비밀번호 설정</span>
-                    <Input
-                      type="text"
-                      placeholder="도서 비밀번호 (예: 0000)"
-                      value={newBookPassword}
-                      onChange={(e) => setNewBookPassword(e.target.value)}
-                      disabled={isSaved}
-                      className="h-9 text-xs bg-slate-50 border-slate-200"
-                    />
-                    <p className="text-[10px] text-slate-400">
-                      {isSaved ? '이미 등록된 도서의 비밀번호는 수정할 수 없습니다.' : '서재 등록 시 책을 삭제할 때 사용할 비밀번호입니다 (기본: 0000).'}
-                    </p>
-                  </div>
-
                   {/* 목차 정보 관리 (수동 수집) */}
                   {isSaved && (
                     <div className="space-y-2 border-t pt-5">
                       <div className="flex justify-between items-center">
                         <span className="font-semibold text-xs text-slate-500">목차 정보</span>
-                        {(!toc || toc === '목차 정보가 없습니다.') && (
+                        {user && (!toc || toc === '목차 정보가 없습니다.') && (
                           <Button
                             variant="outline"
                             size="sm"
@@ -550,7 +522,8 @@ function SearchContent() {
                                   <button
                                     key={cat.id}
                                     onClick={() => handleToggleCategory(cat.id)}
-                                    className={`text-[11px] px-2.5 py-1 rounded-full border transition-all flex items-center gap-1 font-medium ${
+                                    disabled={!canEdit}
+                                    className={`disabled:cursor-default text-[11px] px-2.5 py-1 rounded-full border transition-all flex items-center gap-1 font-medium ${
                                       isAssigned
                                         ? 'border-primary bg-primary/5 text-primary shadow-xs'
                                         : 'border-slate-200 bg-white text-slate-600 hover:border-slate-350 hover:bg-slate-50'
@@ -572,10 +545,35 @@ function SearchContent() {
                     </div>
                   </div>
 
+                  {/* 신규 등록 시 큐레이션 메모 */}
+                  {!isSaved && user && (
+                    <div className="space-y-2 border-t pt-5">
+                      <label htmlFor="new-book-note" className="font-semibold text-xs text-slate-500 block">
+                        큐레이션 메모 <span className="font-normal text-slate-400">(선택)</span>
+                      </label>
+                      <Textarea
+                        id="new-book-note"
+                        placeholder="도서 추천 이유나 핵심 메모를 입력하세요."
+                        value={note}
+                        onChange={(e) => setNote(e.target.value)}
+                        className="h-28 text-xs resize-none leading-relaxed bg-slate-50 border-slate-200 focus:bg-white"
+                      />
+                    </div>
+                  )}
+
                   {/* 큐레이션 동작 버튼 */}
                   <div className="space-y-4 border-t pt-5">
                     <div className="flex flex-col gap-2 pt-2">
-                      <Button 
+                      {!user && (
+                        <LoginButton
+                          label={isSaved ? '구글 로그인' : '로그인하고 서재에 등록하기'}
+                          className="w-full h-11 text-sm font-semibold"
+                        />
+                      )}
+                      {user && !canEdit && (
+                        <p className="text-xs text-slate-400 text-center py-1">등록한 사람과 관리자만 수정할 수 있습니다.</p>
+                      )}
+                      {canEdit && <Button 
                         onClick={handleCurationSave}
                         disabled={saveBookMutation.isPending || updateBookMutation.isPending}
                         className="w-full h-11 text-sm font-semibold"
@@ -583,8 +581,8 @@ function SearchContent() {
                         {(saveBookMutation.isPending || updateBookMutation.isPending) && (
                           <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                         )}
-                        변경사항 저장
-                      </Button>
+                        {isSaved ? '변경사항 저장' : '서재에 등록'}
+                      </Button>}
                       
                       <Button 
                         variant="outline"
@@ -594,44 +592,19 @@ function SearchContent() {
                         이전 화면
                       </Button>
 
-                      {isSaved && (
-                        isAdmin ? (
-                          <Button 
-                            variant="outline" 
-                            onClick={() => {
-                              if (confirm('서재에서 삭제하는 경우 서재에서 정보가 사라집니다. 정말로 삭제하시겠습니까?')) {
-                                handleCurationDelete();
-                              }
-                            }}
-                            disabled={deleteBookMutation.isPending}
-                            className="w-full h-11 text-sm text-red-500 border-red-200 hover:bg-red-50 hover:text-red-600 font-medium"
-                          >
-                            <Trash2 className="w-4 h-4 mr-2" /> 서재에서 삭제 (관리자)
-                          </Button>
-                        ) : (
-                          <div className="flex gap-2 items-center w-full mt-1">
-                            <Input
-                              type="password"
-                              placeholder="삭제 비밀번호"
-                              value={deletePassword}
-                              onChange={(e) => setDeletePassword(e.target.value)}
-                              className="h-11 text-xs bg-slate-50 border-slate-200 flex-1"
-                            />
-                            <Button 
-                              variant="outline" 
-                              onClick={handleCurationDelete}
-                              disabled={deleteBookMutation.isPending || !deletePassword}
-                              className="h-11 text-xs text-red-500 border-red-200 hover:bg-red-50 hover:text-red-600 font-medium shrink-0"
-                            >
-                              {deleteBookMutation.isPending ? (
-                                <Loader2 className="w-4 h-4 animate-spin" />
-                              ) : (
-                                <Trash2 className="w-4 h-4 mr-1" />
-                              )}
-                              삭제
-                            </Button>
-                          </div>
-                        )
+                      {isSaved && canEdit && (
+                        <Button 
+                          variant="outline" 
+                          onClick={() => {
+                            if (confirm('서재에서 삭제하는 경우 서재에서 정보가 사라집니다. 정말로 삭제하시겠습니까?')) {
+                              handleCurationDelete();
+                            }
+                          }}
+                          disabled={deleteBookMutation.isPending}
+                          className="w-full h-11 text-sm text-red-500 border-red-200 hover:bg-red-50 hover:text-red-600 font-medium"
+                        >
+                          <Trash2 className="w-4 h-4 mr-2" /> 서재에서 삭제
+                        </Button>
                       )}
                     </div>
                   </div>
@@ -641,27 +614,6 @@ function SearchContent() {
           )}
         </aside>
 
-        <Dialog open={isErrorModalOpen} onOpenChange={setIsErrorModalOpen}>
-          <DialogContent className="max-w-xs p-5">
-            <DialogHeader>
-              <DialogTitle className="text-sm font-bold flex items-center gap-1.5 text-red-600">
-                <ShieldAlert className="h-4 w-4 text-red-500" />
-                삭제 권한 오류
-              </DialogTitle>
-              <DialogDescription className="text-xs text-slate-500">
-                {deleteErrorMessage}
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
-              <Button
-                onClick={() => setIsErrorModalOpen(false)}
-                className="h-8 text-xs w-full bg-slate-900 hover:bg-slate-800 text-white"
-              >
-                확인
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
     </AppShell>
   );
 }

@@ -1,4 +1,7 @@
 import { NextResponse } from 'next/server';
+import { Prisma } from '@prisma/client';
+import { getCurrentUser, nicknameRequired, unauthorized } from '@/lib/auth';
+import { bookListInclude } from '@/lib/bookQuery';
 import { prisma } from '@/lib/prisma';
 import { fetchTOCFromAladin } from '@/lib/aladin';
 
@@ -28,11 +31,7 @@ export async function GET(request: Request) {
         ...(q ? { title: { contains: q } } : {}),
         ...(categoryFilters.length > 0 ? { AND: categoryFilters } : {}),
       },
-      include: {
-        categories: {
-          include: { category: true }
-        }
-      },
+      include: bookListInclude,
       orderBy,
     });
     return NextResponse.json(books);
@@ -44,8 +43,13 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const user = await getCurrentUser();
+    if (!user) return unauthorized();
+    if (!user.nickname) return nicknameRequired();
+
     const body = await request.json();
-    const { isbn13, title, authors, publisher, publishedDate, description, thumbnail, naverUrl, categoryIds, note, curator, toc, password } = body;
+    const { isbn13, title, authors, publisher, publishedDate, description, thumbnail, naverUrl, categoryIds, note, toc } = body;
+    const trimmedNote = typeof note === 'string' ? note.trim() : '';
 
     // 알라딘에서 목차(TOC) 정보 자동 스크래핑 시도
     let finalToc = toc;
@@ -66,31 +70,34 @@ export async function POST(request: Request) {
         publishedDate,
         description,
         thumbnail,
-        naverUrl,
+        // 화면에서 window.open으로 열리므로 http(s) 주소만 저장한다
+        naverUrl: /^https?:\/\//i.test(naverUrl) ? naverUrl : null,
         toc: finalToc,
-        password: password || '0000',
+        registeredById: user.id,
         categories: {
           create: (categoryIds || []).map((id: string) => ({
             category: { connect: { id } }
           }))
         },
-        ...(note || curator ? {
+        ...(trimmedNote ? {
           curationNotes: {
             create: {
-              note: note || '',
-              curator: curator || '연구원'
+              note: trimmedNote,
+              curator: user.nickname,
+              authorId: user.id
             }
           }
         } : {})
       },
-      include: {
-        categories: { include: { category: true } }
-      }
+      include: bookListInclude
     });
     return NextResponse.json(book, { status: 201 });
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      return NextResponse.json({ error: '이미 서재에 등록된 도서입니다.' }, { status: 409 });
+    }
     console.error(error);
-    return NextResponse.json({ error: 'Failed to save book' }, { status: 500 });
+    return NextResponse.json({ error: '도서 등록에 실패했습니다.' }, { status: 500 });
   }
 }
 

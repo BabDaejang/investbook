@@ -3,6 +3,8 @@
 import Image from 'next/image';
 import { getHighResThumbnail } from '@/lib/bookImage';
 import { useRouter } from 'next/navigation';
+import { FavoriteButton } from '@/components/book/FavoriteButton';
+import { UserLink } from '@/components/user/UserLink';
 import { CategoryBadge } from '@/components/category/CategoryBadge';
 import {
   Tooltip,
@@ -30,7 +32,7 @@ export function BookCard({ book }: BookCardProps) {
   return (
     <div
       onClick={() => router.push(`/books/${book.id}`)}
-      className="group flex flex-col gap-2 rounded-xl border bg-card text-card-foreground shadow-sm hover:shadow-md transition-all p-3 h-full cursor-pointer hover:border-slate-300"
+      className="group relative flex flex-col gap-2 rounded-xl border bg-card text-card-foreground shadow-sm hover:shadow-md transition-all p-3 h-full cursor-pointer hover:border-slate-300"
     >
       <Tooltip>
         <TooltipTrigger
@@ -60,6 +62,7 @@ export function BookCard({ book }: BookCardProps) {
           </TooltipContent>
         )}
       </Tooltip>
+      <FavoriteButton bookId={book.id} className="absolute top-5 right-5" />
 
       <div className="flex flex-col flex-1 gap-1">
         <h3 className="font-semibold text-sm line-clamp-2 leading-tight group-hover:text-blue-600 transition-colors text-slate-800">
@@ -68,6 +71,11 @@ export function BookCard({ book }: BookCardProps) {
         <p className="text-xs text-slate-500 line-clamp-1">
           {authors?.join(', ')}
         </p>
+        {book.registeredBy && (
+          <p className="text-[11px] text-slate-400 truncate">
+            등록 <UserLink user={book.registeredBy} />
+          </p>
+        )}
 
         <div className="mt-auto pt-2 flex flex-wrap gap-1">
           {displayCategories.map((c: any) => (
