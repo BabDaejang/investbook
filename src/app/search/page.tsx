@@ -70,7 +70,6 @@ function SearchContent() {
   const deleteBookMutation = useDeleteBook();
 
   // Helper lists
-  const savedIsbnList = allSavedBooks?.map((b: any) => b.isbn) || [];
   const savedBook = allSavedBooks?.find((b: any) => b.isbn === selectedBook?.isbn13);
   const isSaved = !!savedBook;
   // 미등록 도서는 로그인하면 등록할 수 있고, 등록된 도서는 등록자와 관리자만 수정할 수 있다
@@ -282,13 +281,14 @@ function SearchContent() {
                   </div>
                 ) : (
                   searchResults?.items?.map((book: any) => {
-                    const bookIsSaved = savedIsbnList.includes(book.isbn13);
+                    const registeredBook = book.isbn13 && allSavedBooks?.find((b: any) => b.isbn === book.isbn13);
                     const isSelected = selectedBook && (selectedBook.isbn13 === book.isbn13);
 
                     return (
                       <div 
                         key={book.isbn13 || book.title}
-                        onClick={() => setSelectedBook(book)}
+                        // 이미 등재된 도서는 상세 페이지로, 미등록 도서는 우측 등록 패널로
+                        onClick={() => registeredBook ? router.push(`/books/${registeredBook.id}`) : setSelectedBook(book)}
                         className={`cursor-pointer transition-all border rounded-xl overflow-hidden ${
                           isSelected 
                             ? 'border-primary ring-2 ring-primary/20 bg-primary/5 shadow-sm'
@@ -297,8 +297,8 @@ function SearchContent() {
                       >
                         <BookSearchResult 
                           book={book} 
-                          isSaved={bookIsSaved}
-                          savedBook={allSavedBooks?.find((b: any) => b.isbn === book.isbn13)}
+                          isSaved={!!registeredBook}
+                          savedBook={registeredBook}
                           onClick={() => {}}
                         />
                       </div>
@@ -349,7 +349,7 @@ function SearchContent() {
                     return (
                       <div 
                         key={book.id}
-                        onClick={() => setSelectedBook(normalizedBook)}
+                        onClick={() => router.push(`/books/${book.id}`)}
                         className={`cursor-pointer transition-all border rounded-xl overflow-hidden ${
                           isSelected 
                             ? 'border-primary ring-2 ring-primary/20 bg-primary/5 shadow-sm'
@@ -376,7 +376,7 @@ function SearchContent() {
             <div className="flex-1 flex flex-col items-center justify-center p-6 text-center text-muted-foreground bg-slate-50/20">
               <Library className="w-10 h-10 text-slate-300 mb-3" />
               <p className="font-semibold text-sm text-slate-400">도서 정보 패널</p>
-              <p className="text-xs text-slate-400 max-w-[220px] mt-1">도서 검색 또는 서재 목록에서 도서를 선택하시면 상세 내역 확인 및 큐레이션 메모 작성이 가능합니다.</p>
+              <p className="text-xs text-slate-400 max-w-[220px] mt-1">검색 결과에서 미등록 도서를 선택하면 이곳에서 바로 등록할 수 있습니다. 이미 등재된 도서를 누르면 상세 페이지로 이동합니다.</p>
             </div>
           ) : (
             <div className="flex-1 flex flex-col h-full overflow-hidden">
