@@ -15,10 +15,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 import {
   ArrowLeft, ExternalLink, Trash2, Save, Sparkles, BookOpen,
-  Check, Loader2
+  Check, ChevronDown, Loader2, PanelRight
 } from 'lucide-react';
 import { BookRoadmapPanel } from '@/components/roadmap/BookRoadmapPanel';
 import { useMe } from '@/hooks/useMe';
+import { useUiStore } from '@/store/uiStore';
 import { FavoriteButton } from '@/components/book/FavoriteButton';
 import { LoginButton } from '@/components/user/LoginButton';
 import { UserLink } from '@/components/user/UserLink';
@@ -97,6 +98,7 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
 
   const updateBookMutation = useUpdateBook();
   const deleteBookMutation = useDeleteBook();
+  const { isRightSidebarOpen, toggleRightSidebar } = useUiStore();
   const addCurationNoteMutation = useAddCurationNote();
   const updateCurationNoteMutation = useUpdateCurationNote();
   const deleteCurationNoteMutation = useDeleteCurationNote();
@@ -292,10 +294,22 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
         <div className={`p-4 border-b bg-slate-50/50 flex items-center gap-2 shrink-0 ${isMobile ? 'rounded-t-2xl' : ''}`}>
           <Sparkles className="w-4 h-4 text-amber-500" />
           <span className="font-semibold text-sm text-slate-700">큐레이션 편집</span>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={toggleRightSidebar}
+            aria-expanded={isRightSidebarOpen}
+            className="ml-auto h-7 px-2 text-xs text-slate-500 hover:text-slate-900"
+          >
+            {isRightSidebarOpen ? '감추기' : '펼치기'}
+            {isMobile
+              ? <ChevronDown className={`ml-1 h-4 w-4 transition-transform ${isRightSidebarOpen ? 'rotate-180' : ''}`} />
+              : <PanelRight className="ml-1 h-4 w-4" />}
+          </Button>
         </div>
 
         {/* 편집 내용 */}
-        <div className="p-5 space-y-6 overflow-y-auto min-h-0 flex-1">
+        <div className={`p-5 space-y-6 overflow-y-auto min-h-0 flex-1 ${isRightSidebarOpen ? '' : 'hidden'}`}>
           {/* 분류 지정 */}
           <div className="space-y-3">
             <span className="font-semibold text-xs text-slate-500 block">분류 지정</span>
@@ -757,8 +771,25 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
         </main>
 
       {/* 우측: 큐레이션 편집 패널 (데스크톱용) */}
-      <aside className="w-80 shrink-0 bg-white border-l flex flex-col min-h-0 shadow-sm hidden lg:flex">
-        {renderCurationPanel(false)}
+      <aside
+        aria-label="큐레이션 편집"
+        className={`${isRightSidebarOpen ? 'w-80' : 'w-12'} shrink-0 bg-white border-l flex-col min-h-0 shadow-sm hidden lg:flex transition-[width] duration-300 overflow-hidden`}
+      >
+        {isRightSidebarOpen ? (
+          // 접히는 동안 내용이 찌그러지지 않도록 폭을 고정한다
+          <div className="w-80 h-full min-h-0">{renderCurationPanel(false)}</div>
+        ) : (
+          <button
+            type="button"
+            onClick={toggleRightSidebar}
+            aria-label="큐레이션 편집 펼치기"
+            title="큐레이션 편집 펼치기"
+            className="flex h-full w-full flex-col items-center gap-3 py-5 text-slate-500 hover:bg-slate-50 hover:text-slate-900"
+          >
+            <PanelRight className="h-4 w-4" />
+            <span className="text-xs font-semibold [writing-mode:vertical-rl]">큐레이션 편집</span>
+          </button>
+        )}
       </aside>
     </AppShell>
   );

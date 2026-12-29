@@ -35,7 +35,7 @@ export const useUiStore = create<UiState>((set) => ({
   
   // 초기값 설정
   isLeftSidebarOpen: true,
-  isRightSidebarOpen: false,
+  isRightSidebarOpen: true,
   selectedBookForSidebar: null,
   isNicknameDialogOpen: false,
   isCurating: false,

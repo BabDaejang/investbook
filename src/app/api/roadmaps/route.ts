@@ -9,7 +9,7 @@ export async function GET() {
       include: {
         stages: { orderBy: { order: 'asc' } },
         items: {
-          select: { id: true, bookId: true, stageId: true },
+          select: { id: true, bookId: true, stageId: true, addedById: true },
           orderBy: [{ order: 'asc' }, { createdAt: 'asc' }],
         },
       },

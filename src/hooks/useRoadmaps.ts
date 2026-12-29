@@ -32,7 +32,7 @@ export interface RoadmapSummary {
   title: string;
   description: string | null;
   stages: RoadmapStage[];
-  items: Pick<RoadmapItem, 'id' | 'bookId' | 'stageId'>[];
+  items: Pick<RoadmapItem, 'id' | 'bookId' | 'stageId' | 'addedById'>[];
 }
 
 export interface RoadmapDetail extends Omit<RoadmapSummary, 'items'> {
@@ -106,6 +106,21 @@ export const useAddRoadmapItem = () =>
   );
 
 export const useRemoveRoadmapItem = () => useRoadmapMutation((id: string) => request('DELETE', `/items/${id}`));
+
+/** 방금 뺀 도서를 되돌린다. index를 주면(관리자) 원래 순서로 돌려놓는다. */
+export function useRestoreRoadmapItem() {
+  const queryClient = useQueryClient();
+  return useRoadmapMutation(
+    async ({ roadmapId, bookId, stageId, index }: { roadmapId: string; bookId: string; stageId: string | null; index?: number }) => {
+      const { id } = await request<{ id: string }>('POST', `/${roadmapId}/items`, { bookId, stageId });
+      if (index === undefined) return;
+      const roadmap = queryClient.getQueryData<RoadmapSummary[]>(['roadmaps'])?.find((r) => r.id === roadmapId);
+      const itemIds = (roadmap?.items ?? []).filter((i) => i.stageId === stageId && i.bookId !== bookId).map((i) => i.id);
+      itemIds.splice(index, 0, id);
+      await request('PUT', `/${roadmapId}/layout`, { columns: [{ stageId, itemIds }] });
+    }
+  );
+}
 
 /** 도서를 다른 단계나 위치로 옮긴다. 화면에 먼저 반영하고 바뀐 단계만 저장한다. */
 export function useMoveRoadmapItem(roadmapId: string) {
