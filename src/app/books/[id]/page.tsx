@@ -16,6 +16,7 @@ import {
   ArrowLeft, ExternalLink, Trash2, Save, Sparkles, BookOpen,
   Check, Loader2
 } from 'lucide-react';
+import { BookRoadmapPanel } from '@/components/roadmap/BookRoadmapPanel';
 import { useMe } from '@/hooks/useMe';
 import { FavoriteButton } from '@/components/book/FavoriteButton';
 import { LoginButton } from '@/components/user/LoginButton';
@@ -330,6 +331,8 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
               })}
             </div>
           </div>
+
+          <BookRoadmapPanel bookId={resolvedParams.id} />
 
           {/* 큐레이션 동작 버튼 */}
           <div className="space-y-4 border-t pt-5">

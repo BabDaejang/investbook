@@ -9,32 +9,33 @@ datasource db {
 }
 
 model Book {
-  id            String   @id @default(cuid())
+  id String @id @default(cuid())
 
   // 도서 검색 API(카카오) 기반 데이터
-  isbn          String?  @unique
+  isbn          String? @unique
   title         String
-  authors       String   // JSON 배열 문자열 ["저자1", "저자2"]
+  authors       String // JSON 배열 문자열 ["저자1", "저자2"]
   publisher     String?
   publishedDate String?
   description   String?
-  thumbnail     String?  // 표지 이미지 URL
-  naverUrl      String?  // 도서 페이지 URL (과거: 네이버 / 현재: 다음·카카오. DB 호환을 위해 컬럼명 유지)
+  thumbnail     String? // 표지 이미지 URL
+  naverUrl      String? // 도서 페이지 URL (과거: 네이버 / 현재: 다음·카카오. DB 호환을 위해 컬럼명 유지)
 
   // 큐레이션 데이터
-  toc           String?  // 도서 목차
-  isPublished   Boolean  @default(true)
+  toc         String? // 도서 목차
+  isPublished Boolean @default(true)
 
   // 등록자 (탈퇴 등으로 사용자가 삭제되면 null)
   registeredById String?
   registeredBy   User?   @relation("RegisteredBooks", fields: [registeredById], references: [id], onDelete: SetNull)
 
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   categories    BookCategory[]
   curationNotes CurationNote[]
   favorites     Favorite[]
+  roadmapItems  RoadmapItem[]
 
   @@index([registeredById])
 }
@@ -47,9 +48,10 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  books     Book[]         @relation("RegisteredBooks")
-  notes     CurationNote[]
-  favorites Favorite[]
+  books        Book[]         @relation("RegisteredBooks")
+  notes        CurationNote[]
+  favorites    Favorite[]
+  roadmapItems RoadmapItem[]
 }
 
 model Favorite {
@@ -57,8 +59,8 @@ model Favorite {
   bookId    String
   createdAt DateTime @default(now())
 
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  book      Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  book Book @relation(fields: [bookId], references: [id], onDelete: Cascade)
 
   @@id([userId, bookId])
   @@index([bookId])
@@ -67,37 +69,83 @@ model Favorite {
 model CurationNote {
   id        String   @id @default(cuid())
   bookId    String
-  curator   String   // 작성 당시 이름 (로그인 도입 전 메모는 이 값만 있음)
+  curator   String // 작성 당시 이름 (로그인 도입 전 메모는 이 값만 있음)
   authorId  String?
-  note      String   // 메모 내용
+  note      String // 메모 내용
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  book      Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
-  author    User?    @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  book   Book  @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  author User? @relation(fields: [authorId], references: [id], onDelete: SetNull)
 
   @@index([authorId])
 }
 
 model Category {
-  id          String   @id @default(cuid())
-  name        String   @unique
-  group       String   // "market" | "domain" | "level"
-  color       String   @default("#6B7280")
-  order       Int      @default(0)
+  id    String @id @default(cuid())
+  name  String @unique
+  group String // "market" | "domain" | "level"
+  color String @default("#6B7280")
+  order Int    @default(0)
 
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  books       BookCategory[]
+  books BookCategory[]
 }
 
 model BookCategory {
-  bookId      String
-  categoryId  String
+  bookId     String
+  categoryId String
 
-  book        Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
-  category    Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  book     Book     @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
 
   @@id([bookId, categoryId])
+}
+
+// 수준별 큐레이팅: 한 주제의 도서를 1단계 → 2단계 … 순서로 안내한다
+model Roadmap {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  stages RoadmapStage[]
+  items  RoadmapItem[]
+}
+
+model RoadmapStage {
+  id          String  @id @default(cuid())
+  roadmapId   String
+  title       String // "입문" 등. 단계 번호는 순서로 계산한다
+  description String?
+  order       Int
+
+  roadmap Roadmap       @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
+  items   RoadmapItem[]
+
+  @@index([roadmapId])
+}
+
+model RoadmapItem {
+  id        String   @id @default(cuid())
+  roadmapId String
+  bookId    String
+  stageId   String? // null이면 단계 배정 대기
+  order     Int      @default(0)
+  reason    String   @default("") // 선정 이유
+  addedById String?
+  createdAt DateTime @default(now())
+
+  roadmap Roadmap       @relation(fields: [roadmapId], references: [id], onDelete: Cascade)
+  book    Book          @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  stage   RoadmapStage? @relation(fields: [stageId], references: [id], onDelete: SetNull)
+  addedBy User?         @relation(fields: [addedById], references: [id], onDelete: SetNull)
+
+  @@unique([roadmapId, bookId])
+  @@index([bookId])
+  @@index([stageId])
+  @@index([addedById])
 }

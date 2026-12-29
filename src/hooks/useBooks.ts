@@ -59,6 +59,7 @@ export function useSaveBook() {
       return res.json();
     },
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['roadmaps'] });
       queryClient.invalidateQueries({ queryKey: ['books'] });
       queryClient.invalidateQueries({ queryKey: ['users'] });
     }
@@ -93,6 +94,7 @@ export function useDeleteBook() {
       if (!res.ok) throw await readError(res, '도서 삭제에 실패했습니다.');
     },
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['roadmaps'] });
       queryClient.invalidateQueries({ queryKey: ['books'] });
       queryClient.invalidateQueries({ queryKey: ['users'] });
     }

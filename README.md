@@ -61,4 +61,4 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 
 ### 3. DB 마이그레이션
 
-새 코드를 배포하기 **전에** `prisma/sql/001_google_auth.sql`, `002_assign_existing_books.sql`을 순서대로 실행한다. `Book.password` 컬럼은 이전 버전으로 되돌릴 수 있도록 남겨 두었으므로, `prisma db push`를 실행하면 삭제 경고가 나온다.
+새 코드를 배포하기 **전에** `prisma/sql/001_google_auth.sql`, `002_assign_existing_books.sql`, `003_roadmap.sql`(수준별 큐레이팅)을 순서대로 실행한다. `Book.password` 컬럼은 이전 버전으로 되돌릴 수 있도록 남겨 두었으므로, `prisma db push`를 실행하면 삭제 경고가 나온다.

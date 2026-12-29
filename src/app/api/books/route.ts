@@ -48,7 +48,7 @@ export async function POST(request: Request) {
     if (!user.nickname) return nicknameRequired();
 
     const body = await request.json();
-    const { isbn13, title, authors, publisher, publishedDate, description, thumbnail, naverUrl, categoryIds, note, toc } = body;
+    const { isbn13, title, authors, publisher, publishedDate, description, thumbnail, naverUrl, categoryIds, note, toc, roadmapIds } = body;
     const trimmedNote = typeof note === 'string' ? note.trim() : '';
 
     // 알라딘에서 목차(TOC) 정보 자동 스크래핑 시도
@@ -74,6 +74,10 @@ export async function POST(request: Request) {
         naverUrl: /^https?:\/\//i.test(naverUrl) ? naverUrl : null,
         toc: finalToc,
         registeredById: user.id,
+        // 등록하면서 고른 수준별 큐레이팅에는 단계 배정 대기 상태로 담는다
+        roadmapItems: {
+          create: (roadmapIds || []).map((roadmapId: string) => ({ roadmapId, addedById: user.id }))
+        },
         categories: {
           create: (categoryIds || []).map((id: string) => ({
             category: { connect: { id } }

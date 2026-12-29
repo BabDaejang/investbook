@@ -19,6 +19,7 @@ import {
   Search, Plus, Trash2, ExternalLink, BookOpen, 
   Settings, Sparkles, Folder, Library, Check, Loader2, X 
 } from 'lucide-react';
+import { RoadmapPicker } from '@/components/roadmap/BookRoadmapPanel';
 import { useMe } from '@/hooks/useMe';
 import { FavoriteButton } from '@/components/book/FavoriteButton';
 import { LoginButton } from '@/components/user/LoginButton';
@@ -51,6 +52,7 @@ function SearchContent() {
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
   const [toc, setToc] = useState('');
   const [note, setNote] = useState('');
+  const [roadmapIds, setRoadmapIds] = useState<string[]>([]);
 
   const { selectedCategories, clearCategories } = useUiStore();
 
@@ -92,9 +94,10 @@ function SearchContent() {
     }
   }, [selectedBook, allSavedBooks]);
 
-  // 다른 도서를 선택하면 작성 중이던 메모를 비운다
+  // 다른 도서를 선택하면 작성 중이던 메모와 큐레이팅 선택을 비운다
   useEffect(() => {
     setNote('');
+    setRoadmapIds([]);
   }, [selectedBook?.isbn13, selectedBook?.title]);
 
   // 알라딘 목차 수동 스크래핑 실행
@@ -177,7 +180,8 @@ function SearchContent() {
         ...selectedBook,
         categoryIds: selectedCategoryIds,
         toc,
-        note: note.trim()
+        note: note.trim(),
+        roadmapIds
       }, {
         onSuccess: (newBook) => {
           toast.success('서재에 도서가 등록되었습니다.');
@@ -544,6 +548,8 @@ function SearchContent() {
                       })}
                     </div>
                   </div>
+
+                  {!isSaved && user && <RoadmapPicker value={roadmapIds} onChange={setRoadmapIds} />}
 
                   {/* 신규 등록 시 큐레이션 메모 */}
                   {!isSaved && user && (

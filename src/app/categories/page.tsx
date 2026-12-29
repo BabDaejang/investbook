@@ -4,6 +4,9 @@ import { useState } from 'react';
 import { Header } from '@/components/layout/Header';
 import { useCategories } from '@/hooks/useCategories';
 import { LoginButton } from '@/components/user/LoginButton';
+import Link from 'next/link';
+import { CreateRoadmapButton } from '@/components/roadmap/CreateRoadmapButton';
+import { useRoadmaps } from '@/hooks/useRoadmaps';
 import { useMe } from '@/hooks/useMe';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -43,6 +46,7 @@ function SortableCategoryItem({ id, category, onDelete }: { id: string, category
 export default function CategoriesPage() {
   const { data: categories, isLoading } = useCategories();
   const queryClient = useQueryClient();
+  const { data: roadmaps } = useRoadmaps();
   const { user, isAdmin, isLoading: isMeLoading } = useMe();
   
   const [newName, setNewName] = useState('');
@@ -175,6 +179,23 @@ export default function CategoriesPage() {
             </Button>
           </form>
         </div>
+
+        <section className="mb-10 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-2">
+            <div>
+              <h2 className="font-semibold text-lg">수준별 큐레이팅</h2>
+              <p className="text-sm text-muted-foreground">도서를 1단계부터 난이도 순서로 안내하는 카테고리입니다.</p>
+            </div>
+            <CreateRoadmapButton />
+          </div>
+          {roadmaps?.map((roadmap) => (
+            <Link key={roadmap.id} href={`/roadmaps/${roadmap.id}?edit=1`} className="flex items-center gap-3 rounded-lg border bg-white p-3 shadow-sm hover:bg-slate-50">
+              <span className="flex-1 font-medium">{roadmap.title}</span>
+              <span className="text-xs text-muted-foreground">{roadmap.stages.length}단계 · 도서 {roadmap.items.length}권</span>
+              <span className="text-sm text-blue-600">편집</span>
+            </Link>
+          ))}
+        </section>
 
         <div className="space-y-8">
           {Object.entries(GROUP_LABELS).map(([groupKey, groupName]) => (

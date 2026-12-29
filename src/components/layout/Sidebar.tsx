@@ -2,14 +2,16 @@
 
 import { useState } from 'react';
 import { useCategories } from '@/hooks/useCategories';
+import { useRoadmaps } from '@/hooks/useRoadmaps';
 import { useMe } from '@/hooks/useMe';
 import { useUiStore } from '@/store/uiStore';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { 
   Settings, ChevronDown, ChevronRight,
-  Library, BookMarked, PanelLeft
+  Library, BookMarked, PanelLeft, ListOrdered
 } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import {
@@ -28,6 +30,7 @@ export function Sidebar({ className }: { className?: string }) {
   const router = useRouter();
   const pathname = usePathname();
   const { isAdmin } = useMe();
+  const { data: roadmaps } = useRoadmaps();
   const { data: categories, isLoading } = useCategories();
   const { selectedCategories, toggleCategory, clearCategories, isLeftSidebarOpen, toggleLeftSidebar } = useUiStore();
 
@@ -127,6 +130,41 @@ export function Sidebar({ className }: { className?: string }) {
             </div>
             {isHome && <BookMarked className="w-3.5 h-3.5 text-slate-400 shrink-0" />}
           </button>
+
+          {/* ── 수준별 큐레이팅 ── */}
+          {(isAdmin || !!roadmaps?.length) && (
+            <div>
+              <Link
+                href="/roadmaps"
+                className={cn(
+                  'flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-slate-700 hover:bg-slate-100 hover:text-slate-900',
+                  pathname === '/roadmaps' && 'bg-slate-100 text-slate-900'
+                )}
+              >
+                <span className="w-7 h-7 rounded-md flex items-center justify-center shrink-0 bg-slate-200 text-slate-600">
+                  <ListOrdered className="w-4 h-4" />
+                </span>
+                <span>
+                  <span className="text-sm font-semibold block">수준별 큐레이팅</span>
+                  <span className="text-[10px] text-slate-400 leading-none">단계별로 읽을 도서</span>
+                </span>
+              </Link>
+              <div className="ml-6 border-l border-slate-100 pl-2.5 max-h-40 overflow-y-auto scrollbar-thin">
+                {roadmaps?.map((roadmap) => (
+                  <Link
+                    key={roadmap.id}
+                    href={`/roadmaps/${roadmap.id}`}
+                    className={cn(
+                      'block truncate rounded-md px-2 py-1.5 text-sm text-slate-500 hover:bg-slate-50 hover:text-slate-700',
+                      pathname === `/roadmaps/${roadmap.id}` && 'bg-slate-100 font-semibold text-slate-800'
+                    )}
+                  >
+                    {roadmap.title}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* ── 구분선 ── */}
           <div className="border-t border-slate-100 my-2" />
