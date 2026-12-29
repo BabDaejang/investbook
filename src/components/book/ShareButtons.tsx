@@ -11,17 +11,22 @@ interface ShareButtonsProps {
   description?: string;
   /** 공유 썸네일의 경로 */
   imagePath: string;
-  /** 공유할 경로. 생략하면 현재 주소를 공유한다 */
-  path?: string;
+  /** 공유할 페이지의 경로 */
+  path: string;
   className?: string;
 }
 
 export function ShareButtons({ title, description, imagePath, path, className }: ShareButtonsProps) {
-  const getUrl = () => (path ? window.location.origin + path : window.location.href);
+  // 썸네일을 처음 그릴 때는 몇 초가 걸려 카카오톡이 기다리지 못할 수 있으므로, 공유하려 할 때 미리 만들어 둔다
+  const warmImage = () => { new window.Image().src = imagePath; };
 
   const copyLink = async () => {
+    warmImage();
+    // 카카오톡은 미리보기를 주소별로 저장해 두므로, 썸네일의 v 값을 붙여 내용이 바뀌면 주소도 바뀌게 한다
+    const url = new URL(path, window.location.origin);
+    url.search = new URL(imagePath, window.location.origin).search;
     try {
-      await navigator.clipboard.writeText(getUrl());
+      await navigator.clipboard.writeText(url.href);
       toast.success('링크가 복사되었습니다.');
     } catch {
       toast.error('링크 복사에 실패했습니다.');
@@ -38,7 +43,8 @@ export function ShareButtons({ title, description, imagePath, path, className }:
     if (!Kakao.isInitialized()) {
       Kakao.init(jsKey);
     }
-    const url = getUrl();
+    warmImage();
+    const url = window.location.origin + path;
     Kakao.Share.sendDefault({
       objectType: 'feed',
       content: {
@@ -56,7 +62,7 @@ export function ShareButtons({ title, description, imagePath, path, className }:
   };
 
   return (
-    <div className={cn('grid grid-cols-2 gap-1.5', className)}>
+    <div className={cn('grid grid-cols-2 gap-1.5', className)} onPointerEnter={warmImage}>
       <Button size="sm" variant="outline" className="w-full text-slate-600 border-slate-200 hover:bg-slate-50 text-xs" onClick={copyLink}>
         <LinkIcon className="w-3 h-3 mr-1" /> 링크 복사
       </Button>

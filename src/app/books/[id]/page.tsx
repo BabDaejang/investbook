@@ -444,6 +444,7 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
                   title={book.title}
                   description={[parsedAuthors, book.publisher].filter(Boolean).join(' · ')}
                   imagePath={bookImagePath(book)}
+                  path={`/books/${book.id}`}
                 />
 
                 {/* 외부 구매 링크 */}
