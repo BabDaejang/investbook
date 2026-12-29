@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { prisma } from '@/lib/prisma';
-import { getHighResThumbnail } from '@/lib/bookImage';
+import { SHARE_IMAGE_SIZE, bookImagePath } from '@/lib/share';
 
 export async function generateMetadata(
   { params }: { params: Promise<{ id: string }> }
@@ -8,7 +8,10 @@ export async function generateMetadata(
   const { id } = await params;
 
   try {
-    const book = await prisma.book.findUnique({ where: { id } });
+    const book = await prisma.book.findUnique({
+      where: { id },
+      include: { curationNotes: { select: { note: true }, orderBy: { createdAt: 'desc' } } },
+    });
     if (!book) return {};
 
     let authors = '';
@@ -22,7 +25,6 @@ export async function generateMetadata(
       [authors, book.publisher].filter(Boolean).join(' · ') ||
       book.description?.slice(0, 100) ||
       '도서 상세 정보';
-    const image = book.thumbnail ? getHighResThumbnail(book.thumbnail) : '/og-image.png';
 
     return {
       title: book.title,
@@ -31,7 +33,7 @@ export async function generateMetadata(
         type: 'article',
         title: book.title,
         description,
-        images: [{ url: image }],
+        images: [{ url: bookImagePath(book), ...SHARE_IMAGE_SIZE }],
       },
     };
   } catch {

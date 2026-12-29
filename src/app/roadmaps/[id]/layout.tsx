@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { prisma } from '@/lib/prisma';
-import { roadmapShareText } from '@/lib/roadmap';
+import { roadmapImagePath, roadmapShareText } from '@/lib/roadmap';
+import { SHARE_IMAGE_SIZE } from '@/lib/share';
 
 export async function generateMetadata(
   { params }: { params: Promise<{ id: string }> }
@@ -11,10 +12,14 @@ export async function generateMetadata(
     const roadmap = await prisma.roadmap.findUnique({
       where: { id },
       select: {
+        id: true,
         title: true,
         description: true,
         stages: { select: { id: true, title: true }, orderBy: { order: 'asc' } },
-        items: { select: { stageId: true } },
+        items: {
+          select: { stageId: true, book: { select: { id: true, thumbnail: true } } },
+          orderBy: [{ order: 'asc' }, { createdAt: 'asc' }],
+        },
       },
     });
     if (!roadmap) return {};
@@ -27,7 +32,7 @@ export async function generateMetadata(
         type: 'article',
         title: roadmap.title,
         description,
-        images: [{ url: '/og-image.png', width: 1200, height: 630 }],
+        images: [{ url: roadmapImagePath(roadmap), ...SHARE_IMAGE_SIZE }],
       },
     };
   } catch {

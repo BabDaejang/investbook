@@ -1,3 +1,5 @@
+import { contentVersion } from '@/lib/share';
+
 export const DEFAULT_STAGE_TITLES = ['입문', '기초', '심화', '전문'];
 export const MAX_STAGES = 8;
 
@@ -22,3 +24,17 @@ export const roadmapShareText = (roadmap: {
   roadmap.stages
     .map((stage, i) => `${i + 1}단계 ${stage.title} ${roadmap.items.filter((item) => item.stageId === stage.id).length}권`)
     .join(' · ');
+
+export const roadmapImagePath = (roadmap: {
+  id: string;
+  title: string;
+  stages: { id: string; title: string }[];
+  items: { stageId: string | null; book: { id: string; thumbnail: string | null } }[];
+}) =>
+  `/api/roadmaps/${roadmap.id}/image?v=${contentVersion([
+    roadmap.title,
+    roadmap.stages.map((stage) => [
+      stage.title,
+      roadmap.items.filter((item) => item.stageId === stage.id).map(({ book }) => [book.id, book.thumbnail]),
+    ]),
+  ])}`;

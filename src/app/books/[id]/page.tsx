@@ -3,6 +3,7 @@
 import { use, useState, useEffect } from 'react';
 import Image from 'next/image';
 import { getHighResThumbnail } from '@/lib/bookImage';
+import { bookImagePath } from '@/lib/share';
 import { ShareButtons } from '@/components/book/ShareButtons';
 import { useRouter } from 'next/navigation';
 import { useBookDetail, useUpdateBook, useDeleteBook, useAddCurationNote, useUpdateCurationNote, useDeleteCurationNote } from '@/hooks/useBooks';
@@ -442,7 +443,7 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
                   className="mb-3"
                   title={book.title}
                   description={[parsedAuthors, book.publisher].filter(Boolean).join(' · ')}
-                  thumbnail={getHighResThumbnail(book.thumbnail)}
+                  imagePath={bookImagePath(book)}
                 />
 
                 {/* 외부 구매 링크 */}

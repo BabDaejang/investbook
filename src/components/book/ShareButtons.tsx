@@ -2,19 +2,21 @@
 
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
+import { SHARE_IMAGE_SIZE } from '@/lib/share';
 import { cn } from '@/lib/utils';
 import { Link as LinkIcon, MessageCircle } from 'lucide-react';
 
 interface ShareButtonsProps {
   title: string;
   description?: string;
-  thumbnail?: string;
+  /** 공유 썸네일의 경로 */
+  imagePath: string;
   /** 공유할 경로. 생략하면 현재 주소를 공유한다 */
   path?: string;
   className?: string;
 }
 
-export function ShareButtons({ title, description, thumbnail, path, className }: ShareButtonsProps) {
+export function ShareButtons({ title, description, imagePath, path, className }: ShareButtonsProps) {
   const getUrl = () => (path ? window.location.origin + path : window.location.href);
 
   const copyLink = async () => {
@@ -42,7 +44,9 @@ export function ShareButtons({ title, description, thumbnail, path, className }:
       content: {
         title,
         description: description || '',
-        imageUrl: thumbnail || `${window.location.origin}/og-image.png`,
+        imageUrl: window.location.origin + imagePath,
+        imageWidth: SHARE_IMAGE_SIZE.width,
+        imageHeight: SHARE_IMAGE_SIZE.height,
         link: { mobileWebUrl: url, webUrl: url },
       },
       buttons: [
