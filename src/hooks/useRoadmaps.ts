@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import type { CurationNoteItem } from '@/components/book/CurationNotes';
 
 interface PublicUser { id: string; nickname: string | null }
 
@@ -13,7 +14,6 @@ export interface RoadmapItem {
   id: string;
   bookId: string;
   stageId: string | null;
-  reason: string;
   addedById: string | null;
   addedBy: PublicUser | null;
   book: {
@@ -23,7 +23,7 @@ export interface RoadmapItem {
     authors: string;
     publisher: string | null;
     thumbnail: string | null;
-    curationNotes: { id: string; note: string; curator: string; author: PublicUser | null }[];
+    curationNotes: CurationNoteItem[];
   };
 }
 
@@ -101,13 +101,8 @@ export const useDeleteStage = () => useRoadmapMutation((id: string) => request('
 
 export const useAddRoadmapItem = () =>
   useRoadmapMutation(
-    ({ roadmapId, ...body }: { roadmapId: string; bookId: string; stageId?: string | null; reason?: string }) =>
+    ({ roadmapId, ...body }: { roadmapId: string; bookId: string; stageId?: string | null }) =>
       request('POST', `/${roadmapId}/items`, body)
-  );
-
-export const useUpdateReason = () =>
-  useRoadmapMutation(({ id, reason }: { id: string; reason: string }) =>
-    request('PATCH', `/items/${id}`, { reason })
   );
 
 export const useRemoveRoadmapItem = () => useRoadmapMutation((id: string) => request('DELETE', `/items/${id}`));
@@ -210,7 +205,6 @@ export function useAddBookToStage(roadmapId: string) {
         id: PENDING_PREFIX + bookKey,
         bookId: bookKey,
         stageId,
-        reason: '',
         addedById: null,
         addedBy: null,
         book: { ...book, id: bookKey, isbn: book.isbn13 ?? null, authors: JSON.stringify(book.authors), curationNotes: [] },

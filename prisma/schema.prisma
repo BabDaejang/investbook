@@ -135,7 +135,7 @@ model RoadmapItem {
   bookId    String
   stageId   String? // null이면 단계 배정 대기
   order     Int      @default(0)
-  reason    String   @default("") // 선정 이유
+  reason    String   @default("") // 사용하지 않음. 추천 이유는 도서의 큐레이션 메모(CurationNote)에 적는다
   addedById String?
   createdAt DateTime @default(now())
 

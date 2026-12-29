@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { getCurrentUser, isAdminUser, nicknameRequired, unauthorized } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
-import { REASON_MAX, cleanText } from '@/lib/roadmap';
+import { cleanText } from '@/lib/roadmap';
 
 /** 도서를 담는다. 로그인 사용자 누구나 가능하며, 단계를 바로 정하는 것은 관리자만 할 수 있다. */
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -29,7 +29,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         bookId,
         stageId,
         order: (last._max.order ?? -1) + 1,
-        reason: cleanText(body.reason, REASON_MAX),
         addedById: user.id,
       },
     });

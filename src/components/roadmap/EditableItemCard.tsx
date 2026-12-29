@@ -25,11 +25,11 @@ interface EditableItemCardProps {
   /** 끌어온 카드가 이 카드의 위나 아래에 놓일 때 표시선을 그린다 */
   dropSide: 'before' | 'after' | null;
   dropColor: string;
-  onEditReason: () => void;
+  onOpenNotes: () => void;
 }
 
 /** 단계에 담긴 도서. 카드 아무 곳이나 잡고 끌어 옮긴다. 키보드로는 손잡이에서 스페이스 키로 옮긴다. */
-export function EditableItemCard({ item, dropSide, dropColor, onEditReason }: EditableItemCardProps) {
+export function EditableItemCard({ item, dropSide, dropColor, onOpenNotes }: EditableItemCardProps) {
   const isPending = isPendingItem(item);
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: item.id,
@@ -37,6 +37,7 @@ export function EditableItemCard({ item, dropSide, dropColor, onEditReason }: Ed
   });
   const removeItem = useRemoveRoadmapItem();
   const { book } = item;
+  const notes = book.curationNotes;
 
   return (
     <div
@@ -74,11 +75,11 @@ export function EditableItemCard({ item, dropSide, dropColor, onEditReason }: Ed
         ) : (
           <button
             type="button"
-            onClick={onEditReason}
-            aria-label={`${book.title} 선정 이유 ${item.reason ? '수정' : '쓰기'}`}
-            className={cn('mt-0.5 block max-w-full truncate text-xs hover:underline', item.reason ? 'text-slate-500' : 'text-blue-600')}
+            onClick={onOpenNotes}
+            aria-label={`${book.title} 큐레이션 메모 ${notes.length}개`}
+            className={cn('mt-0.5 block max-w-full truncate text-xs hover:underline', notes.length > 0 ? 'text-slate-500' : 'text-blue-600')}
           >
-            {item.reason || '선정 이유 쓰기'}
+            {notes.length > 0 ? `메모 ${notes.length} · ${notes[notes.length - 1].note}` : '메모 추가'}
           </button>
         )}
       </div>

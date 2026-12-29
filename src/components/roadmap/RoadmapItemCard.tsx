@@ -1,17 +1,14 @@
 'use client';
 
-import { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { BookOpen } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
+import { CurationNotes } from '@/components/book/CurationNotes';
 import { UserLink } from '@/components/user/UserLink';
 import { useMe } from '@/hooks/useMe';
-import { useRemoveRoadmapItem, useUpdateReason, type RoadmapItem } from '@/hooks/useRoadmaps';
+import { useRemoveRoadmapItem, type RoadmapItem } from '@/hooks/useRoadmaps';
 import { getHighResThumbnail } from '@/lib/bookImage';
 import { parseAuthors } from '@/lib/librarySearch';
-import { REASON_MAX } from '@/lib/roadmap';
 import { cn } from '@/lib/utils';
 
 function Cover({ book, className }: { book: RoadmapItem['book']; className?: string }) {
@@ -30,48 +27,10 @@ function Cover({ book, className }: { book: RoadmapItem['book']; className?: str
   );
 }
 
-export function ReasonForm({ item, onDone }: { item: RoadmapItem; onDone: () => void }) {
-  const [reason, setReason] = useState(item.reason);
-  const updateReason = useUpdateReason();
-  const isDirty = reason.trim() !== item.reason;
-
-  return (
-    <div className="space-y-1.5">
-      <Textarea
-        value={reason}
-        onChange={(e) => setReason(e.target.value)}
-        placeholder="이 도서를 이 단계에 고른 이유를 적어 주세요."
-        aria-label={`${item.book.title} 선정 이유`}
-        maxLength={REASON_MAX}
-        className="h-32 resize-none bg-white text-xs leading-relaxed"
-      />
-      <div className="flex justify-end gap-1.5">
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-7 text-xs"
-          onClick={onDone}
-        >
-          취소
-        </Button>
-        <Button
-          size="sm"
-          className="h-7 text-xs"
-          disabled={!isDirty || updateReason.isPending}
-          onClick={() => updateReason.mutate({ id: item.id, reason }, { onSuccess: onDone })}
-        >
-          저장
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-/** 보기용 카드: 표지 옆에 선정 이유를 보여주고, 길면 카드 안에서 스크롤한다. */
+/** 보기용 카드: 표지 옆에 도서의 큐레이션 메모를 모두 보여주고, 많으면 카드 안에서 스크롤한다. */
 export function RoadmapItemCard({ item, color }: { item: RoadmapItem; color: string }) {
   const { book } = item;
   const { canManage } = useMe();
-  const [isEditing, setIsEditing] = useState(false);
   const removeItem = useRemoveRoadmapItem();
 
   return (
@@ -86,49 +45,20 @@ export function RoadmapItemCard({ item, color }: { item: RoadmapItem; color: str
         </p>
 
         <div className="mt-3 flex-1 border-l-2 pl-3" style={{ borderColor: color }}>
-          {isEditing ? (
-            <ReasonForm item={item} onDone={() => setIsEditing(false)} />
-          ) : item.reason ? (
-            <>
-              <p className="mb-1 text-[11px] font-semibold" style={{ color }}>선정 이유</p>
-              <div tabIndex={0} role="region" aria-label={`${book.title} 선정 이유`} className="max-h-36 overflow-y-auto scroll-hint whitespace-pre-line pr-2 text-sm leading-relaxed text-slate-700">
-                {item.reason}
-              </div>
-            </>
-          ) : book.curationNotes.length > 0 ? (
-            // 선정 이유를 아직 쓰지 않았으면 도서에 달린 큐레이션 메모로 대신한다
-            <>
-              <p className="mb-1 text-[11px] font-semibold" style={{ color }}>큐레이션 메모</p>
-              <div tabIndex={0} role="region" aria-label={`${book.title} 큐레이션 메모`} className="max-h-36 space-y-2 overflow-y-auto scroll-hint pr-2 text-sm leading-relaxed text-slate-700">
-                {book.curationNotes.map((n) => (
-                  <p key={n.id} className="whitespace-pre-line">
-                    {n.note} <span className="text-xs text-slate-400">— {n.author?.nickname || n.curator}</span>
-                  </p>
-                ))}
-              </div>
-            </>
-          ) : (
-            <p className="text-xs text-slate-400">선정 이유가 아직 없습니다.</p>
-          )}
+          <p className="mb-1.5 text-[11px] font-semibold" style={{ color }}>큐레이션 메모</p>
+          <CurationNotes book={book} />
         </div>
 
         <div className="mt-2 flex items-center justify-between gap-2 text-[11px] text-slate-400">
           <span className="truncate">{item.addedBy && <>추천 <UserLink user={item.addedBy} /></>}</span>
-          {canManage(item.addedById) && !isEditing && (
-            <span className="flex shrink-0 gap-2">
-              <button type="button" onClick={() => setIsEditing(true)} className="hover:text-slate-700 hover:underline">
-                {item.reason ? '이유 수정' : '이유 쓰기'}
-              </button>
-              {item.stageId === null && (
-                <button
-                  type="button"
-                  onClick={() => confirm(`'${book.title}'을(를) 이 목록에서 뺄까요?`) && removeItem.mutate(item.id)}
-                  className="hover:text-red-600 hover:underline"
-                >
-                  빼기
-                </button>
-              )}
-            </span>
+          {item.stageId === null && canManage(item.addedById) && (
+            <button
+              type="button"
+              onClick={() => confirm(`'${book.title}'을(를) 이 목록에서 뺄까요?`) && removeItem.mutate(item.id)}
+              className="shrink-0 hover:text-red-600 hover:underline"
+            >
+              빼기
+            </button>
           )}
         </div>
       </div>

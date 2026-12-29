@@ -11,4 +11,3 @@ export const cleanText = (value: unknown, max: number) =>
 
 export const TITLE_MAX = 40;
 export const DESCRIPTION_MAX = 500;
-export const REASON_MAX = 5000;

@@ -115,6 +115,7 @@ export function useAddCurationNote() {
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['books'] });
+      queryClient.invalidateQueries({ queryKey: ['roadmaps'] });
       queryClient.invalidateQueries({ queryKey: ['users'] });
       queryClient.invalidateQueries({ queryKey: ['books', data.bookId] });
     }
@@ -135,6 +136,7 @@ export function useUpdateCurationNote() {
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ['books'] });
+      queryClient.invalidateQueries({ queryKey: ['roadmaps'] });
       queryClient.invalidateQueries({ queryKey: ['users'] });
       queryClient.invalidateQueries({ queryKey: ['books', data.bookId] });
     }
@@ -152,6 +154,7 @@ export function useDeleteCurationNote() {
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['books'] });
+      queryClient.invalidateQueries({ queryKey: ['roadmaps'] });
       queryClient.invalidateQueries({ queryKey: ['users'] });
       queryClient.invalidateQueries({ queryKey: ['books', variables.bookId] });
     }

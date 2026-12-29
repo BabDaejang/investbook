@@ -6,17 +6,15 @@ import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import { StageBadge } from '@/components/roadmap/StageBadge';
 import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
 import { useMe } from '@/hooks/useMe';
 import { useAddRoadmapItem, useRoadmaps, type RoadmapSummary } from '@/hooks/useRoadmaps';
-import { REASON_MAX, stageColor } from '@/lib/roadmap';
+import { stageColor } from '@/lib/roadmap';
 import { cn } from '@/lib/utils';
 
 function AddForm({ roadmap, bookId, onClose }: { roadmap: RoadmapSummary; bookId: string; onClose: () => void }) {
   const { isAdmin } = useMe();
   const addItem = useAddRoadmapItem();
   const [stageId, setStageId] = useState<string | null>(null);
-  const [reason, setReason] = useState('');
 
   return (
     <div className="space-y-2 rounded-lg border bg-slate-50 p-3">
@@ -42,14 +40,6 @@ function AddForm({ roadmap, bookId, onClose }: { roadmap: RoadmapSummary; bookId
       ) : (
         <p className="text-[11px] text-slate-500">담으면 관리자가 단계를 정합니다.</p>
       )}
-      <Textarea
-        value={reason}
-        onChange={(e) => setReason(e.target.value)}
-        placeholder="이 도서를 고른 이유 (선택)"
-        aria-label="선정 이유"
-        maxLength={REASON_MAX}
-        className="h-20 resize-none bg-white text-xs"
-      />
       <div className="flex justify-end gap-1.5">
         <Button size="sm" variant="outline" className="h-7 text-xs" onClick={onClose}>취소</Button>
         <Button
@@ -58,7 +48,7 @@ function AddForm({ roadmap, bookId, onClose }: { roadmap: RoadmapSummary; bookId
           disabled={addItem.isPending}
           onClick={() =>
             addItem.mutate(
-              { roadmapId: roadmap.id, bookId, stageId, reason },
+              { roadmapId: roadmap.id, bookId, stageId },
               { onSuccess: () => { toast.success(`'${roadmap.title}'에 담았습니다.`); onClose(); } }
             )
           }

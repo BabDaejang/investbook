@@ -19,7 +19,7 @@ export async function GET(_request: Request, { params }: Context) {
               select: {
                 id: true, isbn: true, title: true, authors: true, publisher: true, thumbnail: true,
                 curationNotes: {
-                  select: { id: true, note: true, curator: true, author: { select: publicUserSelect } },
+                  select: { id: true, note: true, curator: true, authorId: true, author: { select: publicUserSelect } },
                   orderBy: { createdAt: 'asc' },
                 },
               },

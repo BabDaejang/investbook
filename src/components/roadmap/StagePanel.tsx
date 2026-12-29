@@ -5,8 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { Eye, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { CurationNotes } from '@/components/book/CurationNotes';
 import { EditableItemCard } from '@/components/roadmap/EditableItemCard';
-import { ReasonForm } from '@/components/roadmap/RoadmapItemCard';
 import { StageBadge } from '@/components/roadmap/StageBadge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -73,11 +73,11 @@ interface StageSectionProps {
   isTarget: boolean;
   hint: DropHint | null;
   onActivate: () => void;
-  onEditReason: (item: RoadmapItem) => void;
+  onOpenNotes: (item: RoadmapItem) => void;
 }
 
 function StageSection({
-  stageId, index, title, description, items, isActive, isTarget, hint, onActivate, onEditReason,
+  stageId, index, title, description, items, isActive, isTarget, hint, onActivate, onOpenNotes,
 }: StageSectionProps) {
   const { setNodeRef } = useDroppable({ id: columnId(stageId) });
   const updateStage = useUpdateStage();
@@ -132,7 +132,7 @@ function StageSection({
             item={item}
             dropSide={hint?.overId === item.id ? (hint.isAfter ? 'after' : 'before') : null}
             dropColor={color}
-            onEditReason={() => onEditReason(item)}
+            onOpenNotes={() => onOpenNotes(item)}
           />
         ))}
       </SortableContext>
@@ -172,9 +172,10 @@ export function StagePanel({ roadmap, activeStageId, targetColumn, hint, onActiv
   const deleteRoadmap = useDeleteRoadmap();
   const addStage = useAddStage();
   const [isEditing, setIsEditing] = useState(false);
-  const [reasonItem, setReasonItem] = useState<RoadmapItem | null>(null);
+  const [notesItemId, setNotesItemId] = useState<string | null>(null);
 
   const { stages, items } = roadmap;
+  const notesBook = items.find((i) => i.id === notesItemId)?.book;
   const waiting = items.filter((i) => i.stageId === null);
   const sectionProps = (stageId: string | null) => ({
     stageId,
@@ -182,7 +183,7 @@ export function StagePanel({ roadmap, activeStageId, targetColumn, hint, onActiv
     isActive: stageId !== null && stageId === activeStageId,
     isTarget: targetColumn === columnId(stageId),
     hint,
-    onEditReason: setReasonItem,
+    onOpenNotes: (item: RoadmapItem) => setNotesItemId(item.id),
   });
 
   return (
@@ -196,7 +197,7 @@ export function StagePanel({ roadmap, activeStageId, targetColumn, hint, onActiv
             onSave={(v) => updateRoadmap.mutate({ id: roadmap.id, ...v })}
             onClose={() => setIsEditing(false)}
             onDelete={() => {
-              if (!confirm(`'${roadmap.title}' 큐레이팅을 삭제할까요? 단계와 선정 이유가 함께 삭제되며 되돌릴 수 없습니다. 도서는 서재에 남습니다.`)) return;
+              if (!confirm(`'${roadmap.title}' 큐레이팅을 삭제할까요? 단계 구성이 삭제되며 되돌릴 수 없습니다. 도서와 큐레이션 메모는 서재에 남습니다.`)) return;
               deleteRoadmap.mutate(roadmap.id, { onSuccess: () => router.push('/') });
             }}
           />
@@ -240,13 +241,13 @@ export function StagePanel({ roadmap, activeStageId, targetColumn, hint, onActiv
         )}
       </div>
 
-      <Dialog open={!!reasonItem} onOpenChange={(open) => !open && setReasonItem(null)}>
+      <Dialog open={!!notesBook} onOpenChange={(open) => !open && setNotesItemId(null)}>
         <DialogContent className="p-5 sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="pr-6 text-base font-bold">{reasonItem?.book.title}</DialogTitle>
-            <DialogDescription className="text-xs">이 도서를 고른 이유를 적습니다. 방문자에게 표지와 함께 표시됩니다.</DialogDescription>
+            <DialogTitle className="pr-6 text-base font-bold">{notesBook?.title}</DialogTitle>
+            <DialogDescription className="text-xs">도서 상세 화면의 큐레이션 메모와 같은 메모입니다. 큐레이팅을 보는 사람에게도 함께 표시됩니다.</DialogDescription>
           </DialogHeader>
-          {reasonItem && <ReasonForm key={reasonItem.id} item={reasonItem} onDone={() => setReasonItem(null)} />}
+          {notesBook && <CurationNotes key={notesBook.id} book={notesBook} listClassName="max-h-[40dvh]" isFormOpen />}
         </DialogContent>
       </Dialog>
     </>
