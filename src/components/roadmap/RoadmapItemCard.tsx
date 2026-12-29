@@ -3,17 +3,15 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { useSortable } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
-import { BookOpen, GripVertical, X } from 'lucide-react';
+import { BookOpen } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { UserLink } from '@/components/user/UserLink';
 import { useMe } from '@/hooks/useMe';
-import { useRemoveRoadmapItem, useUpdateReason, type RoadmapItem, type RoadmapStage } from '@/hooks/useRoadmaps';
+import { useRemoveRoadmapItem, useUpdateReason, type RoadmapItem } from '@/hooks/useRoadmaps';
 import { getHighResThumbnail } from '@/lib/bookImage';
 import { parseAuthors } from '@/lib/librarySearch';
-import { REASON_MAX, stageColor } from '@/lib/roadmap';
+import { REASON_MAX } from '@/lib/roadmap';
 import { cn } from '@/lib/utils';
 
 function Cover({ book, className }: { book: RoadmapItem['book']; className?: string }) {
@@ -32,7 +30,7 @@ function Cover({ book, className }: { book: RoadmapItem['book']; className?: str
   );
 }
 
-function ReasonForm({ item, onDone }: { item: RoadmapItem; onDone?: () => void }) {
+export function ReasonForm({ item, onDone }: { item: RoadmapItem; onDone: () => void }) {
   const [reason, setReason] = useState(item.reason);
   const updateReason = useUpdateReason();
   const isDirty = reason.trim() !== item.reason;
@@ -45,28 +43,26 @@ function ReasonForm({ item, onDone }: { item: RoadmapItem; onDone?: () => void }
         placeholder="이 도서를 이 단계에 고른 이유를 적어 주세요."
         aria-label={`${item.book.title} 선정 이유`}
         maxLength={REASON_MAX}
-        className="h-24 resize-none bg-white text-xs leading-relaxed"
+        className="h-32 resize-none bg-white text-xs leading-relaxed"
       />
-      {(isDirty || onDone) && (
-        <div className="flex justify-end gap-1.5">
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-7 text-xs"
-            onClick={() => { setReason(item.reason); onDone?.(); }}
-          >
-            취소
-          </Button>
-          <Button
-            size="sm"
-            className="h-7 text-xs"
-            disabled={!isDirty || updateReason.isPending}
-            onClick={() => updateReason.mutate({ id: item.id, reason }, { onSuccess: onDone })}
-          >
-            저장
-          </Button>
-        </div>
-      )}
+      <div className="flex justify-end gap-1.5">
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-7 text-xs"
+          onClick={onDone}
+        >
+          취소
+        </Button>
+        <Button
+          size="sm"
+          className="h-7 text-xs"
+          disabled={!isDirty || updateReason.isPending}
+          onClick={() => updateReason.mutate({ id: item.id, reason }, { onSuccess: onDone })}
+        >
+          저장
+        </Button>
+      </div>
     </div>
   );
 }
@@ -137,70 +133,5 @@ export function RoadmapItemCard({ item, color }: { item: RoadmapItem; color: str
         </div>
       </div>
     </article>
-  );
-}
-
-/** 편집용 카드: 손잡이로 끌거나 단계 번호를 눌러 옮긴다. */
-export function EditableItemCard({
-  item, stages, onMove,
-}: { item: RoadmapItem; stages: RoadmapStage[]; onMove: (stageId: string | null) => void }) {
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: item.id });
-  const removeItem = useRemoveRoadmapItem();
-  const { book } = item;
-
-  return (
-    <div
-      ref={setNodeRef}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={cn('flex gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-sm', isDragging && 'relative z-20 shadow-lg ring-2 ring-slate-400')}
-    >
-      <button
-        ref={setActivatorNodeRef}
-        type="button"
-        {...attributes}
-        {...listeners}
-        aria-label={`${book.title} 끌어서 옮기기`}
-        className="flex w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-      >
-        <GripVertical className="h-5 w-5" />
-      </button>
-      <Cover book={book} className="w-14 self-start" />
-      <div className="min-w-0 flex-1 space-y-2">
-        <div className="flex items-start justify-between gap-2">
-          <h3 className="text-sm font-bold leading-snug text-slate-900 line-clamp-2">{book.title}</h3>
-          <button
-            type="button"
-            onClick={() => confirm(`'${book.title}'을(를) 이 목록에서 뺄까요? 서재에서는 삭제되지 않습니다.`) && removeItem.mutate(item.id)}
-            aria-label={`${book.title} 목록에서 빼기`}
-            title="목록에서 빼기"
-            className="shrink-0 rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-        <div className="flex flex-wrap items-center gap-1" role="group" aria-label={`${book.title} 단계 선택`}>
-          {stages.map((stage, i) => {
-            const isCurrent = stage.id === item.stageId;
-            return (
-              <button
-                key={stage.id}
-                type="button"
-                aria-pressed={isCurrent}
-                onClick={() => !isCurrent && onMove(stage.id)}
-                title={stage.title}
-                className={cn(
-                  'h-7 rounded-full border px-2.5 text-xs font-semibold transition-colors',
-                  isCurrent ? 'text-white' : 'border-slate-200 bg-white text-slate-500 hover:border-slate-400'
-                )}
-                style={isCurrent ? { backgroundColor: stageColor(i), borderColor: stageColor(i) } : undefined}
-              >
-                {i + 1}단계
-              </button>
-            );
-          })}
-        </div>
-        <ReasonForm item={item} />
-      </div>
-    </div>
   );
 }

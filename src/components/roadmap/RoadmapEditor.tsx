@@ -1,24 +1,27 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  DndContext, KeyboardSensor, PointerSensor, closestCorners, useDroppable, useSensor, useSensors, type DragEndEvent,
+  DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, closestCorners, pointerWithin, useDroppable,
+  useSensor, useSensors, type CollisionDetection, type DragEndEvent, type DragMoveEvent,
 } from '@dnd-kit/core';
-import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { SortableContext, rectSortingStrategy, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { AddBookDialog } from '@/components/roadmap/AddBookDialog';
-import { EditableItemCard } from '@/components/roadmap/RoadmapItemCard';
+import { EditableItemCard, ItemCardBody } from '@/components/roadmap/EditableItemCard';
+import { ReasonForm } from '@/components/roadmap/RoadmapItemCard';
 import { StageBadge } from '@/components/roadmap/StageBadge';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { useBooks } from '@/hooks/useBooks';
 import {
   useAddStage, useDeleteRoadmap, useDeleteStage, useMoveRoadmapItem, useUpdateRoadmap, useUpdateStage,
   type RoadmapDetail, type RoadmapItem, type RoadmapStage,
 } from '@/hooks/useRoadmaps';
 import { DESCRIPTION_MAX, MAX_STAGES, TITLE_MAX, stageColor } from '@/lib/roadmap';
-import { cn } from '@/lib/utils';
 
 const UNASSIGNED = 'unassigned';
 const columnId = (stageId: string | null) => `column:${stageId ?? UNASSIGNED}`;
@@ -47,24 +50,45 @@ function TitleFields({
   );
 }
 
+interface DropHint {
+  overId: string;
+  isAfter: boolean;
+}
+
 function Column({
-  stageId, items, stages, onMove, emptyText,
+  stageId, items, stages, color, isTarget, hint, onMove, onEditReason, emptyText,
 }: {
   stageId: string | null;
   items: RoadmapItem[];
   stages: RoadmapStage[];
+  color: string;
+  isTarget: boolean;
+  hint: DropHint | null;
   onMove: (itemId: string, stageId: string | null) => void;
+  onEditReason: (item: RoadmapItem) => void;
   emptyText: string;
 }) {
-  const { setNodeRef, isOver } = useDroppable({ id: columnId(stageId) });
+  const { setNodeRef } = useDroppable({ id: columnId(stageId) });
   return (
-    <SortableContext items={items.map((i) => i.id)} strategy={verticalListSortingStrategy}>
-      <div ref={setNodeRef} className={cn('min-h-16 space-y-2 rounded-lg p-1 transition-colors', isOver && 'bg-slate-200/70')}>
+    <SortableContext items={items.map((i) => i.id)} strategy={rectSortingStrategy}>
+      <div
+        ref={setNodeRef}
+        className="grid min-h-20 grid-cols-1 gap-2 rounded-lg p-1.5 outline-2 -outline-offset-2 outline-dashed transition-colors lg:grid-cols-2 2xl:grid-cols-3"
+        style={{ outlineColor: isTarget ? color : 'transparent', backgroundColor: isTarget ? `${color}14` : undefined }}
+      >
         {items.map((item) => (
-          <EditableItemCard key={item.id} item={item} stages={stages} onMove={(to) => onMove(item.id, to)} />
+          <EditableItemCard
+            key={item.id}
+            item={item}
+            stages={stages}
+            dropSide={hint?.overId === item.id ? (hint.isAfter ? 'after' : 'before') : null}
+            dropColor={color}
+            onMove={(to) => onMove(item.id, to)}
+            onEditReason={() => onEditReason(item)}
+          />
         ))}
         {items.length === 0 && (
-          <p className="rounded-lg border border-dashed border-slate-300 py-5 text-center text-xs text-slate-400">{emptyText}</p>
+          <p className="col-span-full flex items-center justify-center rounded-lg border border-dashed border-slate-300 px-3 text-center text-xs text-slate-400">{emptyText}</p>
         )}
       </div>
     </SortableContext>
@@ -82,37 +106,105 @@ export function RoadmapEditor({ roadmap }: { roadmap: RoadmapDetail }) {
   const deleteStage = useDeleteStage();
   const [addTarget, setAddTarget] = useState<{ stageId: string; label: string } | null>(null);
 
+  const [editingItem, setEditingItem] = useState<RoadmapItem | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [targetColumn, setTargetColumn] = useState<string | null>(null);
+  const [hint, setHint] = useState<DropHint | null>(null);
+  const pointer = useRef<{ x: number; y: number } | null>(null);
+
+  // [도서 추가]를 눌렀을 때 바로 보이도록 서재 목록을 미리 받아 둔다
+  useBooks({ sort: 'title_asc' });
+
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    // 터치는 길게 눌러야 끌리게 하여 화면 스크롤과 구분한다
+    useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   );
+  // 마우스·터치는 포인터 아래의 카드(없으면 단계)를, 키보드는 가장 가까운 대상을 고른다
+  const detectCollision: CollisionDetection = (args) => {
+    pointer.current = args.pointerCoordinates;
+    if (!args.pointerCoordinates) return closestCorners(args);
+    const hits = pointerWithin(args);
+    const cards = hits.filter((hit) => !String(hit.id).startsWith('column:'));
+    if (hits.length > 0) return cards.length > 0 ? cards : hits;
+
+    // 단계 제목이나 단계 사이에 놓아도 가장 가까운 단계로 들어가게 한다
+    const { y } = args.pointerCoordinates;
+    const columns = [...args.droppableRects].filter(([id]) => String(id).startsWith('column:'));
+    const distance = (rect: { top: number; bottom: number }) => Math.max(rect.top - y, y - rect.bottom, 0);
+    const nearest = columns.sort(([, a], [, b]) => distance(a) - distance(b))[0];
+    return nearest ? [{ id: nearest[0] }] : [];
+  };
   const itemsIn = (stageId: string | null) => items.filter((i) => i.stageId === stageId);
   const waiting = itemsIn(null);
   const onSaved = { onSuccess: () => { toast.success('저장되었습니다.'); } };
 
-  const handleDragEnd = ({ active, over }: DragEndEvent) => {
-    if (!over || active.id === over.id) return;
-    const activeId = String(active.id);
+  const activeItem = items.find((i) => i.id === activeId);
+
+  /** 지금 놓으면 들어갈 단계와, 다른 단계의 카드 위라면 그 앞뒤 중 어디인지 계산한다. */
+  const getDrop = ({ active, over }: DragMoveEvent | DragEndEvent) => {
+    const moving = items.find((i) => i.id === active.id);
+    if (!over || !moving) return null;
     const overId = String(over.id);
-    if (overId.startsWith('column:')) {
-      moveItem(activeId, stageIdOf(overId));
-      return;
-    }
+    if (overId.startsWith('column:')) return { column: overId, stageId: stageIdOf(overId), moving, overItem: null, hint: null };
 
     const overItem = items.find((i) => i.id === overId);
-    const activeItem = items.find((i) => i.id === activeId);
-    if (!overItem || !activeItem) return;
-    const column = itemsIn(overItem.stageId);
-    const overIndex = column.findIndex((i) => i.id === overId);
-    if (activeItem.stageId === overItem.stageId) {
-      moveItem(activeId, overItem.stageId, overIndex);
+    if (!overItem) return null;
+    const base = { column: columnId(overItem.stageId), stageId: overItem.stageId, moving };
+    if (overItem.stageId === moving.stageId) return { ...base, overItem, hint: null };
+
+    const rect = active.rect.current.translated;
+    const point = pointer.current ?? {
+      x: (rect?.left ?? 0) + (rect?.width ?? 0) / 2,
+      y: (rect?.top ?? 0) + (rect?.height ?? 0) / 2,
+    };
+    // 카드가 한 줄에 하나면 위아래, 여러 개면 좌우로 앞뒤를 나눈다
+    const isSingleColumn = window.matchMedia('(max-width: 1023px)').matches;
+    const isAfter = isSingleColumn
+      ? point.y > over.rect.top + over.rect.height / 2
+      : point.x > over.rect.left + over.rect.width / 2;
+    return { ...base, overItem, hint: { overId, isAfter } };
+  };
+
+  const handleDragMove = (event: DragMoveEvent) => {
+    const drop = getDrop(event);
+    setTargetColumn(drop?.column ?? null);
+    setHint((prev) =>
+      prev?.overId === drop?.hint?.overId && prev?.isAfter === drop?.hint?.isAfter ? prev : drop?.hint ?? null
+    );
+  };
+
+  const resetDrag = () => {
+    setActiveId(null);
+    setTargetColumn(null);
+    setHint(null);
+  };
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const drop = getDrop(event);
+    resetDrag();
+    if (!drop) return;
+    const { moving, stageId, overItem } = drop;
+    if (!overItem) {
+      if (stageId !== moving.stageId) moveItem(moving.id, stageId);
       return;
     }
-    // 다른 단계로 옮길 때는 놓은 위치가 대상 카드의 아래쪽 절반이면 그 뒤에 넣는다
-    const top = active.rect.current.translated?.top ?? 0;
-    const isBelow = top > over.rect.top + over.rect.height / 2;
-    moveItem(activeId, overItem.stageId, overIndex + (isBelow ? 1 : 0));
+    if (overItem.id === moving.id) return;
+    const overIndex = itemsIn(stageId).findIndex((i) => i.id === overItem.id);
+    moveItem(moving.id, stageId, overIndex + (drop.hint?.isAfter ? 1 : 0));
   };
+
+  const columnProps = (stageId: string | null, color: string) => ({
+    stageId,
+    items: itemsIn(stageId),
+    stages,
+    color,
+    isTarget: targetColumn === columnId(stageId),
+    hint,
+    onMove: moveItem,
+    onEditReason: setEditingItem,
+  });
 
   return (
     <div className="space-y-5">
@@ -137,14 +229,23 @@ export function RoadmapEditor({ roadmap }: { roadmap: RoadmapDetail }) {
         </Button>
       </div>
 
-      <DndContext id={`roadmap-${roadmap.id}`} sensors={sensors} collisionDetection={closestCorners} onDragEnd={handleDragEnd}>
+      <DndContext
+        id={`roadmap-${roadmap.id}`}
+        sensors={sensors}
+        collisionDetection={detectCollision}
+        autoScroll={{ threshold: { x: 0, y: 0.1 } }}
+        onDragStart={({ active }) => setActiveId(String(active.id))}
+        onDragMove={handleDragMove}
+        onDragEnd={handleDragEnd}
+        onDragCancel={resetDrag}
+      >
         {waiting.length > 0 && (
           <section className="rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-3" aria-label="단계 배정 대기">
             <div className="mb-2 flex items-center gap-2 px-1">
               <StageBadge index={-1} />
-              <p className="text-xs text-slate-500">단계 번호를 누르거나 끌어서 배정하세요. ({waiting.length}권)</p>
+              <p className="text-xs text-slate-500">카드를 끌어서 옮기거나 단계 번호를 눌러 배정하세요. ({waiting.length}권)</p>
             </div>
-            <Column stageId={null} items={waiting} stages={stages} onMove={moveItem} emptyText="" />
+            <Column {...columnProps(null, '#64748B')} emptyText="" />
           </section>
         )}
 
@@ -183,10 +284,18 @@ export function RoadmapEditor({ roadmap }: { roadmap: RoadmapDetail }) {
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </div>
-              <Column stageId={stage.id} items={stageItems} stages={stages} onMove={moveItem} emptyText="도서를 끌어다 놓거나 [도서 추가]를 누르세요." />
+              <Column {...columnProps(stage.id, stageColor(i))} emptyText="도서를 끌어다 놓거나 [도서 추가]를 누르세요." />
             </section>
           );
         })}
+
+        <DragOverlay dropAnimation={null}>
+          {activeItem && (
+            <div className="cursor-grabbing rounded-lg border border-slate-300 bg-white shadow-xl">
+              <ItemCardBody item={activeItem} />
+            </div>
+          )}
+        </DragOverlay>
       </DndContext>
 
       {stages.length < MAX_STAGES && (
@@ -194,6 +303,16 @@ export function RoadmapEditor({ roadmap }: { roadmap: RoadmapDetail }) {
           <Plus className="mr-1 h-4 w-4" /> {stages.length + 1}단계 추가
         </Button>
       )}
+
+      <Dialog open={!!editingItem} onOpenChange={(open) => !open && setEditingItem(null)}>
+        <DialogContent className="p-5 sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="pr-6 text-base font-bold">{editingItem?.book.title}</DialogTitle>
+            <DialogDescription className="text-xs">이 도서를 고른 이유를 적습니다. 방문자에게 표지와 함께 표시됩니다.</DialogDescription>
+          </DialogHeader>
+          {editingItem && <ReasonForm key={editingItem.id} item={editingItem} onDone={() => setEditingItem(null)} />}
+        </DialogContent>
+      </Dialog>
 
       {addTarget && (
         <AddBookDialog roadmap={roadmap} stageId={addTarget.stageId} stageLabel={addTarget.label} onClose={() => setAddTarget(null)} />

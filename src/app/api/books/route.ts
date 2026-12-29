@@ -63,7 +63,7 @@ export async function POST(request: Request) {
 
     const book = await prisma.book.create({
       data: {
-        isbn: isbn13,
+        isbn: isbn13 || null, // ISBN이 없는 도서끼리 중복으로 처리되지 않도록 null로 저장
         title,
         authors: JSON.stringify(authors || []),
         publisher,
