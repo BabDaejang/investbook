@@ -32,7 +32,7 @@ export function Sidebar({ className }: { className?: string }) {
   const { isAdmin } = useMe();
   const { data: roadmaps } = useRoadmaps();
   const { data: categories, isLoading } = useCategories();
-  const { selectedCategories, toggleCategory, clearCategories, isLeftSidebarOpen, toggleLeftSidebar } = useUiStore();
+  const { selectedCategories, toggleCategory, clearCategories, isLeftSidebarOpen, toggleLeftSidebar, isCurating } = useUiStore();
 
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({
     market: true,
@@ -178,7 +178,7 @@ export function Sidebar({ className }: { className?: string }) {
               <button
                 onClick={() => {
                   clearCategories();
-                  if (pathname !== '/') {
+                  if (pathname !== '/' && !isCurating) {
                     router.push('/');
                   }
                 }}
@@ -248,7 +248,7 @@ export function Sidebar({ className }: { className?: string }) {
                               checked={isChecked}
                               onChange={() => {
                                 toggleCategory(cat.id);
-                                if (pathname !== '/') {
+                                if (pathname !== '/' && !isCurating) {
                                   router.push('/');
                                 }
                               }}

@@ -18,6 +18,7 @@ export interface RoadmapItem {
   addedBy: PublicUser | null;
   book: {
     id: string;
+    isbn: string | null;
     title: string;
     authors: string;
     publisher: string | null;
@@ -151,4 +152,87 @@ export function useMoveRoadmapItem(roadmapId: string) {
     }
     save.mutate(columns);
   };
+}
+
+/** 단계에 담을 도서. id가 없으면 서재에 없는 새 도서이므로 먼저 등록한다. */
+export interface StageBook {
+  id?: string;
+  isbn13?: string;
+  title: string;
+  authors: string[];
+  publisher: string | null;
+  thumbnail: string | null;
+}
+
+const PENDING_PREFIX = 'pending:';
+export const isPendingItem = (item: RoadmapItem) => item.id.startsWith(PENDING_PREFIX);
+export const stageBookKey = (book: StageBook) => book.id ?? (book.isbn13 || book.title);
+
+export const findRoadmapItem = (items: RoadmapItem[], book: StageBook) =>
+  items.find((i) => i.bookId === stageBookKey(book) || (!!book.isbn13 && i.book.isbn === book.isbn13));
+
+async function registerBook(book: StageBook): Promise<string> {
+  const res = await fetch('/api/books', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(book),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || '도서를 서재에 등록하지 못했습니다.');
+  return data.id;
+}
+
+/** 서재 도서나 새 도서를 단계에 담는다. 화면에 먼저 넣고 뒤에서 저장한다. */
+export function useAddBookToStage(roadmapId: string) {
+  const queryClient = useQueryClient();
+  const key = ['roadmaps', roadmapId];
+  const mutationKey = ['roadmap-add', roadmapId];
+  const updateItems = (update: (items: RoadmapItem[]) => RoadmapItem[]) =>
+    queryClient.setQueryData<RoadmapDetail>(key, (old) => old && { ...old, items: update(old.items) });
+
+  return useMutation({
+    mutationKey,
+    mutationFn: async ({ book, stageId, index }: { book: StageBook; stageId: string | null; index?: number }) => {
+      const bookId = book.id ?? (await registerBook(book));
+      const item = await request<{ id: string; bookId: string }>('POST', `/${roadmapId}/items`, { bookId, stageId });
+      if (index !== undefined) {
+        const pendingId = PENDING_PREFIX + stageBookKey(book);
+        const items = queryClient.getQueryData<RoadmapDetail>(key)?.items ?? [];
+        const itemIds = items.filter((i) => i.stageId === stageId).map((i) => (i.id === pendingId ? item.id : i.id));
+        await request('PUT', `/${roadmapId}/layout`, { columns: [{ stageId, itemIds }] });
+      }
+      return item;
+    },
+    onMutate: async ({ book, stageId, index }) => {
+      await queryClient.cancelQueries({ queryKey: key });
+      const bookKey = stageBookKey(book);
+      const pending: RoadmapItem = {
+        id: PENDING_PREFIX + bookKey,
+        bookId: bookKey,
+        stageId,
+        reason: '',
+        addedById: null,
+        addedBy: null,
+        book: { ...book, id: bookKey, isbn: book.isbn13 ?? null, authors: JSON.stringify(book.authors), curationNotes: [] },
+      };
+      updateItems((items) => {
+        const target = items.filter((i) => i.stageId === stageId);
+        target.splice(index ?? target.length, 0, pending);
+        return [...items.filter((i) => i.stageId !== stageId), ...target];
+      });
+    },
+    onSuccess: (item, { book }) => {
+      const pendingId = PENDING_PREFIX + stageBookKey(book);
+      updateItems((items) => items.map((i) => (i.id === pendingId ? { ...i, id: item.id, bookId: item.bookId } : i)));
+    },
+    onError: (err: Error, { book }) => {
+      updateItems((items) => items.filter((i) => i.id !== PENDING_PREFIX + stageBookKey(book)));
+      toast.error(err.message);
+    },
+    onSettled: async (_data, _err, { book }) => {
+      if (!book.id) queryClient.invalidateQueries({ queryKey: ['books'] });
+      // 이어서 담는 중인 도서가 있으면 마지막 저장 후에 한 번만 갱신한다
+      if (queryClient.isMutating({ mutationKey }) === 1) await queryClient.invalidateQueries({ queryKey: ['roadmaps'] });
+    },
+  });
 }

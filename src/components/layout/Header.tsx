@@ -16,6 +16,7 @@ function HeaderSearch() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [searchVal, setSearchVal] = useState('');
+  const { isCurating, setSearchQuery } = useUiStore();
 
   useEffect(() => {
     const q = searchParams.get('q') || '';
@@ -37,7 +38,9 @@ function HeaderSearch() {
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (searchVal.trim()) {
+    if (isCurating) {
+      setSearchQuery(searchVal.trim());
+    } else if (searchVal.trim()) {
       router.push(`/search?q=${encodeURIComponent(searchVal.trim())}`);
     } else {
       router.push('/search');

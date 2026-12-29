@@ -10,6 +10,8 @@ interface UiState {
   isRightSidebarOpen: boolean;
   selectedBookForSidebar: any | null;
   isNicknameDialogOpen: boolean;
+  /** 큐레이팅 편집 중이면 상단 검색도 화면을 떠나지 않고 편집 화면 안에서 찾는다 */
+  isCurating: boolean;
   
   toggleCategory: (categoryId: string) => void;
   clearCategories: () => void;
@@ -23,6 +25,7 @@ interface UiState {
   setRightSidebarOpen: (open: boolean) => void;
   setSelectedBookForSidebar: (book: any | null) => void;
   setNicknameDialogOpen: (open: boolean) => void;
+  setCurating: (isCurating: boolean) => void;
 }
 
 export const useUiStore = create<UiState>((set) => ({
@@ -35,6 +38,7 @@ export const useUiStore = create<UiState>((set) => ({
   isRightSidebarOpen: false,
   selectedBookForSidebar: null,
   isNicknameDialogOpen: false,
+  isCurating: false,
 
   toggleCategory: (categoryId) => set((state) => {
     const isSelected = state.selectedCategories.includes(categoryId);
@@ -53,6 +57,7 @@ export const useUiStore = create<UiState>((set) => ({
   toggleLeftSidebar: () => set((state) => ({ isLeftSidebarOpen: !state.isLeftSidebarOpen })),
   toggleRightSidebar: () => set((state) => ({ isRightSidebarOpen: !state.isRightSidebarOpen })),
   setNicknameDialogOpen: (isNicknameDialogOpen) => set({ isNicknameDialogOpen }),
+  setCurating: (isCurating) => set({ isCurating }),
   setLeftSidebarOpen: (isLeftSidebarOpen) => set({ isLeftSidebarOpen }),
   setRightSidebarOpen: (isRightSidebarOpen) => set({ isRightSidebarOpen }),
   setSelectedBookForSidebar: (book) => set({ 
