@@ -6,6 +6,7 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { ArrowLeft, Pencil } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { CurationWorkspace } from '@/components/roadmap/CurationWorkspace';
+import { RoadmapShareButtons } from '@/components/roadmap/RoadmapShareButtons';
 import { RoadmapView } from '@/components/roadmap/RoadmapView';
 import { buttonVariants } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -31,16 +32,19 @@ function RoadmapContent({ id }: { id: string }) {
         <Link href="/roadmaps" className="mb-3 inline-flex items-center text-xs text-slate-500 hover:text-slate-800">
           <ArrowLeft className="mr-1 h-3.5 w-3.5" /> 수준별 큐레이팅
         </Link>
-        <div className="mb-3 flex items-start justify-between gap-4">
+        <div className="mb-3 flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
           <div className="min-w-0">
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">{roadmap.title}</h1>
             {roadmap.description && <p className="mt-1 whitespace-pre-line text-sm text-slate-600">{roadmap.description}</p>}
           </div>
-          {isAdmin && (
-            <Link href={pathname} className={buttonVariants({ className: 'shrink-0' })}>
-              <Pencil className="mr-1 h-4 w-4" /> 편집으로 돌아가기
-            </Link>
-          )}
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <RoadmapShareButtons roadmap={roadmap} />
+            {isAdmin && (
+              <Link href={pathname} className={buttonVariants({ size: 'sm' })}>
+                <Pencil className="mr-1 h-4 w-4" /> 편집으로 돌아가기
+              </Link>
+            )}
+          </div>
         </div>
         <RoadmapView roadmap={roadmap} />
       </div>

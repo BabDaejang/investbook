@@ -7,6 +7,7 @@ import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { Eye, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { CurationNotes } from '@/components/book/CurationNotes';
 import { EditableItemCard } from '@/components/roadmap/EditableItemCard';
+import { RoadmapShareButtons } from '@/components/roadmap/RoadmapShareButtons';
 import { StageBadge } from '@/components/roadmap/StageBadge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -202,11 +203,13 @@ export function StagePanel({ roadmap, activeStageId, targetColumn, hint, onActiv
             }}
           />
         ) : (
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1">
             <div className="min-w-0 flex-1">
               <p className="text-[11px] font-medium text-slate-400">수준별 큐레이팅</p>
               <h1 className="truncate text-base font-bold text-slate-900">{roadmap.title}</h1>
             </div>
+            {/* 폭이 넉넉할 때만 제목과 같은 줄에 둔다 */}
+            <RoadmapShareButtons roadmap={roadmap} className="order-last mt-1.5 w-full sm:max-xl:order-none sm:max-xl:mt-0 sm:max-xl:w-auto" />
             <Button size="icon" variant="ghost" aria-label="큐레이팅 이름 수정" title="이름·설명 수정" onClick={() => setIsEditing(true)} className="h-8 w-8 text-slate-500">
               <Pencil className="h-4 w-4" />
             </Button>

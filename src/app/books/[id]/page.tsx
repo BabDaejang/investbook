@@ -439,6 +439,7 @@ export default function BookDetailPage({ params }: { params: Promise<{ id: strin
 
                 {/* 공유 버튼 */}
                 <ShareButtons
+                  className="mb-3"
                   title={book.title}
                   description={[parsedAuthors, book.publisher].filter(Boolean).join(' · ')}
                   thumbnail={getHighResThumbnail(book.thumbnail)}

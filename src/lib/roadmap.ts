@@ -11,3 +11,14 @@ export const cleanText = (value: unknown, max: number) =>
 
 export const TITLE_MAX = 40;
 export const DESCRIPTION_MAX = 500;
+
+/** 공유할 때 제목 아래에 붙는 설명. 직접 쓴 설명이 없으면 단계별 권수로 대신한다. */
+export const roadmapShareText = (roadmap: {
+  description: string | null;
+  stages: { id: string; title: string }[];
+  items: { stageId: string | null }[];
+}) =>
+  roadmap.description?.trim() ||
+  roadmap.stages
+    .map((stage, i) => `${i + 1}단계 ${stage.title} ${roadmap.items.filter((item) => item.stageId === stage.id).length}권`)
+    .join(' · ');

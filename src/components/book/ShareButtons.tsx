@@ -2,18 +2,24 @@
 
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
+import { cn } from '@/lib/utils';
 import { Link as LinkIcon, MessageCircle } from 'lucide-react';
 
 interface ShareButtonsProps {
   title: string;
   description?: string;
   thumbnail?: string;
+  /** 공유할 경로. 생략하면 현재 주소를 공유한다 */
+  path?: string;
+  className?: string;
 }
 
-export function ShareButtons({ title, description, thumbnail }: ShareButtonsProps) {
+export function ShareButtons({ title, description, thumbnail, path, className }: ShareButtonsProps) {
+  const getUrl = () => (path ? window.location.origin + path : window.location.href);
+
   const copyLink = async () => {
     try {
-      await navigator.clipboard.writeText(window.location.href);
+      await navigator.clipboard.writeText(getUrl());
       toast.success('링크가 복사되었습니다.');
     } catch {
       toast.error('링크 복사에 실패했습니다.');
@@ -30,7 +36,7 @@ export function ShareButtons({ title, description, thumbnail }: ShareButtonsProp
     if (!Kakao.isInitialized()) {
       Kakao.init(jsKey);
     }
-    const url = window.location.href;
+    const url = getUrl();
     Kakao.Share.sendDefault({
       objectType: 'feed',
       content: {
@@ -46,7 +52,7 @@ export function ShareButtons({ title, description, thumbnail }: ShareButtonsProp
   };
 
   return (
-    <div className="grid grid-cols-2 gap-1.5 mb-3">
+    <div className={cn('grid grid-cols-2 gap-1.5', className)}>
       <Button size="sm" variant="outline" className="w-full text-slate-600 border-slate-200 hover:bg-slate-50 text-xs" onClick={copyLink}>
         <LinkIcon className="w-3 h-3 mr-1" /> 링크 복사
       </Button>
