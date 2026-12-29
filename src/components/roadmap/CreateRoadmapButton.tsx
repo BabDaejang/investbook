@@ -29,7 +29,7 @@ export function CreateRoadmapButton({ className }: { className?: string }) {
           setOpen(false);
           setTitle('');
           setDescription('');
-          router.push(`/roadmaps/${id}?edit=1`);
+          router.push(`/roadmaps/${id}`);
         },
       }
     );

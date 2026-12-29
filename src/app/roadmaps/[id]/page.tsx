@@ -3,7 +3,7 @@
 import { Suspense, use } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { ArrowLeft, Check, Pencil } from 'lucide-react';
+import { ArrowLeft, Eye, Pencil } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { RoadmapEditor } from '@/components/roadmap/RoadmapEditor';
 import { RoadmapView } from '@/components/roadmap/RoadmapView';
@@ -15,14 +15,14 @@ import { useRoadmap } from '@/hooks/useRoadmaps';
 function RoadmapContent({ id }: { id: string }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { isAdmin } = useMe();
+  const { isAdmin, isLoading: isMeLoading } = useMe();
   const { data: roadmap, isLoading } = useRoadmap(id);
-  const isEditing = useSearchParams().get('edit') === '1' && isAdmin;
+  // 관리자는 도서 추가와 단계 이동이 되는 화면을 바로 보고, 미리보기에서 방문자 화면을 확인한다
+  const isPreview = useSearchParams().get('preview') === '1';
+  const isEditing = isAdmin && !isPreview;
 
-  if (isLoading) return <Skeleton className="h-96 w-full rounded-xl" />;
+  if (isLoading || isMeLoading) return <Skeleton className="h-96 w-full rounded-xl" />;
   if (!roadmap) return <p className="py-20 text-center text-slate-500">큐레이팅을 찾을 수 없습니다.</p>;
-
-  const waitingCount = roadmap.items.filter((i) => i.stageId === null).length;
 
   return (
     <>
@@ -36,11 +36,11 @@ function RoadmapContent({ id }: { id: string }) {
         </div>
         {isAdmin && (
           <Button
-            variant={isEditing ? 'default' : 'outline'}
+            variant={isEditing ? 'outline' : 'default'}
             className="shrink-0"
-            onClick={() => router.replace(isEditing ? pathname : `${pathname}?edit=1`)}
+            onClick={() => router.replace(isEditing ? `${pathname}?preview=1` : pathname)}
           >
-            {isEditing ? <><Check className="mr-1 h-4 w-4" /> 편집 마치기</> : <><Pencil className="mr-1 h-4 w-4" /> 편집{waitingCount > 0 && ` (대기 ${waitingCount})`}</>}
+            {isEditing ? <><Eye className="mr-1 h-4 w-4" /> 방문자 화면 미리보기</> : <><Pencil className="mr-1 h-4 w-4" /> 편집 화면으로</>}
           </Button>
         )}
       </div>

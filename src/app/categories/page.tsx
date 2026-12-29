@@ -189,7 +189,7 @@ export default function CategoriesPage() {
             <CreateRoadmapButton />
           </div>
           {roadmaps?.map((roadmap) => (
-            <Link key={roadmap.id} href={`/roadmaps/${roadmap.id}?edit=1`} className="flex items-center gap-3 rounded-lg border bg-white p-3 shadow-sm hover:bg-slate-50">
+            <Link key={roadmap.id} href={`/roadmaps/${roadmap.id}`} className="flex items-center gap-3 rounded-lg border bg-white p-3 shadow-sm hover:bg-slate-50">
               <span className="flex-1 font-medium">{roadmap.title}</span>
               <span className="text-xs text-muted-foreground">{roadmap.stages.length}단계 · 도서 {roadmap.items.length}권</span>
               <span className="text-sm text-blue-600">편집</span>

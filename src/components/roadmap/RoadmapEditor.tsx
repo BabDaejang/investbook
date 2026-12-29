@@ -229,6 +229,8 @@ export function RoadmapEditor({ roadmap }: { roadmap: RoadmapDetail }) {
         </Button>
       </div>
 
+      <p className="text-sm text-slate-600">카드를 잡고 원하는 단계로 끌어 옮기세요. 변경 내용은 바로 저장됩니다.</p>
+
       <DndContext
         id={`roadmap-${roadmap.id}`}
         sensors={sensors}
